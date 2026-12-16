@@ -1,0 +1,13 @@
+{
+  "_nota": "Textos de la pestaña Reglas. Se completan en la fase de la pestaña Reglas con el contenido de la sección 3 de PROMPT.md.",
+  "secciones": [
+    { "id": "objetivo", "titulo": "Táctica y objetivo", "bloques": [] },
+    { "id": "modo", "titulo": "Modo de juego", "bloques": [] },
+    { "id": "jugadores", "titulo": "Jugadores", "bloques": [] },
+    { "id": "cartas", "titulo": "Cartas", "bloques": [] },
+    { "id": "envido", "titulo": "Valor del envido", "bloques": [] },
+    { "id": "flor", "titulo": "Valor de la flor", "bloques": [] },
+    { "id": "senas", "titulo": "Señas", "bloques": [] },
+    { "id": "versos", "titulo": "Versos", "bloques": [] }
+  ]
+}

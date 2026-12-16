@@ -1,0 +1,15 @@
+{
+  "_nota": "Gestos provisorios hasta que se confirmen. 'gesto' es el texto que se muestra; 'animacion' es el id de la animación del avatar.",
+  "senas": [
+    { "id": "dos_muestra", "carta": "Dos de la muestra", "gesto": "Levantar las cejas", "animacion": "cejas_arriba" },
+    { "id": "cuatro_muestra", "carta": "Cuatro de la muestra", "gesto": "Torcer la boca hacia un costado", "animacion": "boca_costado_izq" },
+    { "id": "cinco_muestra", "carta": "Cinco de la muestra", "gesto": "Entrecerrar los ojos", "animacion": "ojos_entrecerrados" },
+    { "id": "perico", "carta": "Perico (11 de la muestra)", "gesto": "Abrir bien los ojos", "animacion": "ojos_abiertos" },
+    { "id": "perica", "carta": "Perica (10 de la muestra)", "gesto": "Guiñar un ojo", "animacion": "guino" },
+    { "id": "matas_arriba", "carta": "Matas de arriba (1 de espadas, 1 de bastos)", "gesto": "Apretar los labios hacia adentro", "animacion": "labios_adentro" },
+    { "id": "matas_abajo", "carta": "Matas de abajo (7 de espadas, 7 de oros)", "gesto": "Mover la boca hacia el otro costado", "animacion": "boca_costado_der" },
+    { "id": "tres", "carta": "Tres (cualquiera)", "gesto": "Morderse el labio inferior", "animacion": "morder_labio" },
+    { "id": "dos", "carta": "Dos (no de la muestra)", "gesto": "Tirar un beso", "animacion": "beso" },
+    { "id": "uno", "carta": "Uno (los que no son matas)", "gesto": "Un bostezo rápido", "animacion": "bostezo" }
+  ]
+}
