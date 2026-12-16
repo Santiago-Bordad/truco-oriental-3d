@@ -4,7 +4,8 @@ import { aplicar, equipoDe, pendiente } from './motor';
 import type { Accion, Partida, Ronda } from './tipos';
 
 /** Lo que ve un jugador: sus cartas, y de los demás solo cuántas les quedan. */
-export interface VistaRonda extends Omit<Ronda, 'manos' | 'iniciales'> {
+export interface VistaRonda extends Omit<Ronda, 'manos' | 'iniciales' | 'flor'> {
+  flor: Pick<Ronda['flor'], 'estado' | 'cantadas' | 'ultimoCanto' | 'equipoUltimo'>;
   misCartas: Carta[];
   cartasRestantes: number[];
 }
@@ -26,11 +27,12 @@ export function vistaJugador(partida: Partida, jugador: number): VistaPartida {
     ...resto,
     ronda: {
       ...r,
-      // Quién tiene flor se sabe porque es obligatorio cantarla,
-      // salvo mientras se contestan los perros (todavía no se mostró).
+      // Quién tiene flor solo se sabe cuando la canta.
       flor: {
-        ...flor,
-        jugadores: r.perros?.estado === 'esperando' ? [] : [...flor.jugadores],
+        estado: flor.estado,
+        cantadas: [...flor.cantadas],
+        ultimoCanto: flor.ultimoCanto,
+        equipoUltimo: flor.equipoUltimo,
       },
       misCartas: [...(manos[jugador] ?? [])],
       cartasRestantes: manos.map((m) => m.length),

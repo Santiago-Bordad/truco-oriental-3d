@@ -111,9 +111,15 @@ describe('flor', () => {
     // Muestra 4 de oros: 2 de oros (30) + 12 de oros como 4 (29 → 9) + 3 = 42
     expect(calcularFlor(cartas('12o 2o 3c'), c('4o'))).toBe(42);
   });
-  it('flor sin piezas: se suman las 3 cartas (negras 0); con la variante, +20', () => {
-    expect(calcularFlor(cartas('7c 6c 12c'), m)).toBe(13);
-    expect(calcularFlor(cartas('7c 6c 12c'), m, { florSinPiezaSuma20: true })).toBe(33);
+  it('flor sin piezas: 7, 6 y 5 de copas = 38 (suma + 20)', () => {
+    expect(calcularFlor(cartas('7c 6c 5c'), m)).toBe(38);
+    expect(calcularFlor(cartas('7c 6c 12c'), m)).toBe(33); // las negras valen 0
+  });
+  it('opción sin el +20: solo la suma', () => {
+    expect(calcularFlor(cartas('7c 6c 5c'), m, { florSinPiezaSuma20: false })).toBe(18);
+  });
+  it('con piezas no se suma 20', () => {
+    expect(calcularFlor(cartas('2o 5o 10e'), m)).toBe(38);
   });
   it('sin flor devuelve null', () => {
     expect(calcularFlor(cartas('7c 6b 1e'), m)).toBeNull();

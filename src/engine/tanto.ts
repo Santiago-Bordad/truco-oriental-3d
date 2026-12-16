@@ -55,13 +55,14 @@ export function calcularEnvido(mano: readonly Carta[], muestra: Carta): number {
 }
 
 export interface OpcionesFlor {
-  /** Variante: la flor sin piezas (3 del mismo palo) suma 20 extra, como el envido. */
+  /** Flor sin piezas (3 del mismo palo): suma 20 extra (por defecto true). */
   florSinPiezaSuma20?: boolean;
 }
 
 /**
  * Puntos de la flor, o null si no hay flor.
- * Se suman las 3 cartas. Si hay más de una pieza, la más alta vale completa y las
+ * Sin piezas: se suman las 3 cartas + 20 (las negras valen 0). Ej.: 7, 6 y 5 de copas = 38.
+ * Con piezas: se suman las 3 cartas. Si hay más de una pieza, la más alta vale completa y las
  * demás suman solo su último dígito. Las negras suman 0.
  */
 export function calcularFlor(
@@ -78,6 +79,6 @@ export function calcularFlor(
   piezas.forEach((c, i) => {
     total += i === 0 ? valor(c) : valor(c) % 10;
   });
-  if (piezas.length === 0 && opciones.florSinPiezaSuma20) total += 20;
+  if (piezas.length === 0 && (opciones.florSinPiezaSuma20 ?? true)) total += 20;
   return total;
 }

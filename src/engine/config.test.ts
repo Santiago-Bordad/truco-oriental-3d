@@ -8,6 +8,7 @@ describe('configuración por defecto', () => {
     expect(REGLAS_POR_DEFECTO.tiempoPorTurno).toBe(25);
     expect(REGLAS_POR_DEFECTO.faltaEnvidoPorMalasBuenas).toBe(false);
     expect(REGLAS_POR_DEFECTO.limitarEcharPerros).toBe(false);
+    expect(REGLAS_POR_DEFECTO.florSinPiezaSuma20).toBe(true);
   });
 
   it('ranked es 30 puntos, con flor y 25 segundos', () => {

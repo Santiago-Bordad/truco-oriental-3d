@@ -211,8 +211,15 @@ function iniciarRonda(
     iniciales: manos.map((m) => [...m]),
     bazas: [{ inicia: participantes[0]!, jugadas: [] }],
     turno: participantes[0]!,
-    envido: { estado: conFlor.length > 0 ? 'anulado' : 'disponible', cantos: [] },
-    flor: { estado: 'sin_flor', jugadores: conFlor, ultimoCanto: null, equipoUltimo: null },
+    envido: { estado: 'disponible', cantos: [] },
+    flor: {
+      estado: 'abierta',
+      jugadores: conFlor,
+      cantadas: [],
+      cobradas: [],
+      ultimoCanto: null,
+      equipoUltimo: null,
+    },
     truco: { nivel: 0, palabra: null, propuesta: null },
     perros: null,
     terminada: false,
@@ -228,31 +235,53 @@ function iniciarRonda(
     p.perros = null;
     return;
   }
-  resolverFloresAlRepartir(p, r, eventos);
+  alTomarTurno(r, eventos);
 }
 
 /**
- * La flor es obligatoria: se canta sola al repartir.
- * Si hay flores de un solo equipo, se cobran 3 por cada una.
- * Si hay en los dos equipos, el equipo que contesta elige: la mía es flor,
- * con flor envido o contra flor al resto.
+ * La flor es obligatoria: se canta sola en tu turno, antes de tirar tu primera carta
+ * (así el rival no se entera antes de tiempo).
  */
-function resolverFloresAlRepartir(p: Partida, r: Ronda, eventos: Evento[]) {
-  const flores = r.flor.jugadores;
-  if (flores.length === 0) return;
-  for (const j of flores) {
-    eventos.push({ tipo: 'canto', jugador: j, canto: 'flor' });
+function alTomarTurno(r: Ronda, eventos: Evento[]) {
+  const j = r.turno;
+  if (r.flor.jugadores.includes(j) && !r.flor.cantadas.includes(j) && !yaJugoPrimera(r, j)) {
+    declararFlor(r, j, eventos);
   }
-  const equipos = new Set(flores.map(equipoDe));
-  if (equipos.size === 1) {
-    r.flor.estado = 'resuelta';
-    const e = equipoDe(flores[0]!);
-    sumar(p, e, PUNTOS_FLOR * flores.length, 'flor', eventos);
-    return;
+}
+
+function debeCantarFlor(r: Ronda, j: number): boolean {
+  return r.flor.jugadores.includes(j) && !r.flor.cantadas.includes(j) && !yaJugoPrimera(r, j);
+}
+
+function declararFlor(r: Ronda, j: number, eventos: Evento[]) {
+  r.flor.cantadas.push(j);
+  eventos.push({ tipo: 'canto', jugador: j, canto: 'flor' });
+  // Si alguien tiene flor, el envido no se juega.
+  if (r.envido.estado !== 'resuelto') {
+    r.envido.estado = 'anulado';
+    r.envido.cantos = [];
   }
-  r.flor.estado = 'contestando';
-  r.flor.ultimoCanto = 'flor';
-  r.flor.equipoUltimo = equipoDe(flores[0]!);
+  // Flor contra flor: si el otro equipo ya cantó una que no se cobró, se abre el contrapunto.
+  const eq = equipoDe(j);
+  const rivalConFlor = r.flor.cantadas.some(
+    (x) => equipoDe(x) !== eq && !r.flor.cobradas.includes(x),
+  );
+  if (r.flor.estado !== 'contestando' && rivalConFlor) {
+    r.flor.estado = 'contestando';
+    r.flor.ultimoCanto = 'flor';
+    r.flor.equipoUltimo = rival(eq);
+  }
+}
+
+/** Cobra 3 puntos por cada flor cantada que no entró en un contrapunto. */
+function cobrarFlores(p: Partida, r: Ronda, eventos: Evento[]): boolean {
+  const pendientes = r.flor.cantadas.filter((j) => !r.flor.cobradas.includes(j));
+  r.flor.cobradas.push(...pendientes);
+  for (const e of [0, 1] as Equipo[]) {
+    const n = pendientes.filter((j) => equipoDe(j) === e).length;
+    if (n > 0 && sumar(p, e, PUNTOS_FLOR * n, 'flor', eventos)) return true;
+  }
+  return false;
 }
 
 // ───────────────────────── Cartas y manos ─────────────────────────
@@ -261,6 +290,7 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
   const pend = pendiente(r);
   if (pend) invalida(`Hay que responder primero (${pend.tipo})`);
   if (r.turno !== j) invalida('No es tu turno');
+  if (debeCantarFlor(r, j)) invalida('Tenés que cantar la flor antes de tirar');
   const mano = r.manos[j]!;
   const idx = mano.findIndex((c) => idCarta(c) === cartaId);
   if (idx < 0) invalida('No tenés esa carta');
@@ -271,6 +301,7 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
 
   if (baza.jugadas.length < r.participantes.length) {
     r.turno = siguiente(r, j);
+    alTomarTurno(r, eventos);
     return;
   }
 
@@ -282,6 +313,8 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
     resultado: baza.resultado!,
     jugador: baza.ganadorJugador,
   });
+  // Terminada la primera mano ya cantaron todos los que tenían flor: se cobran.
+  if (r.bazas.length === 1 && cobrarFlores(p, r, eventos)) return;
 
   const ganador = ganadorDeRonda(
     r.bazas.map((b) => b.resultado!),
@@ -295,6 +328,7 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
   const inicia = baza.ganadorJugador ?? r.participantes[0]!;
   r.bazas.push({ inicia, jugadas: [] });
   r.turno = inicia;
+  alTomarTurno(r, eventos);
 }
 
 function siguiente(r: Ronda, j: number): number {
@@ -360,7 +394,9 @@ function cantarEnvido(
   eventos: Evento[],
 ) {
   const pend = pendiente(r);
-  if (r.envido.estado === 'anulado') invalida('Hay flor: el envido no se juega');
+  if (r.envido.estado === 'anulado' || r.flor.cantadas.length > 0) {
+    invalida('Hay flor: el envido no se juega');
+  }
   if (r.envido.estado === 'resuelto') invalida('El envido ya se jugó');
 
   if (r.envido.estado === 'disponible') {
@@ -388,6 +424,10 @@ function cantarEnvido(
   }
   r.envido.cantos.push({ canto, jugador: j });
   eventos.push({ tipo: 'canto', jugador: j, canto });
+  // Al envido se le contesta con flor: los que la tienen la cantan y el envido no se juega.
+  for (const x of r.participantes) {
+    if (debeCantarFlor(r, x)) declararFlor(r, x, eventos);
+  }
 }
 
 /** Mejor tanto de cada equipo; los empates los gana el más cercano a la mano. */
@@ -454,7 +494,7 @@ function cantarFlor(
   eventos.push({ tipo: 'canto', jugador: j, canto });
   if (canto === 'la_mia_es_flor') {
     // Los 3 puntos se los lleva la flor de mayor puntaje.
-    r.flor.estado = 'resuelta';
+    cerrarContrapunto(r);
     const g = revelarFlores(p, r, eventos);
     sumar(p, g.equipo, PUNTOS_FLOR, 'flor', eventos);
     return;
@@ -463,17 +503,23 @@ function cantarFlor(
   r.flor.equipoUltimo = equipoDe(j);
 }
 
-function revelarFlores(p: Partida, r: Ronda, eventos: Evento[]) {
-  for (const j of r.flor.jugadores) {
+function revelarFlores(p: Partida, r: Ronda, eventos: Evento[], jugadores = r.flor.cantadas) {
+  for (const j of jugadores) {
     eventos.push({ tipo: 'tanto', jugador: j, tipoTanto: 'flor', valor: florDe(p, r, j)! });
   }
-  return mejorTanto(r, r.flor.jugadores, (j) => florDe(p, r, j))!;
+  return mejorTanto(r, jugadores, (j) => florDe(p, r, j))!;
+}
+
+/** El contrapunto define los puntos de todas las flores cantadas hasta ahora. */
+function cerrarContrapunto(r: Ronda) {
+  r.flor.estado = 'abierta';
+  r.flor.cobradas = [...r.flor.cantadas];
 }
 
 function responderFlor(p: Partida, r: Ronda, querido: boolean, eventos: Evento[]) {
   const desafiante = r.flor.equipoUltimo!;
   const canto = r.flor.ultimoCanto;
-  r.flor.estado = 'resuelta';
+  cerrarContrapunto(r);
   if (canto === 'con_flor_envido') {
     if (querido) {
       const g = revelarFlores(p, r, eventos);
@@ -616,13 +662,14 @@ function responderPerros(
     respuesta: `${enLey ? 'en_ley' : 'a_punto'}:${tanto}:${truco}`,
   });
 
-  // 1) El tanto
+  // 1) El tanto (las flores quedan cantadas y cobradas con la respuesta)
   r.envido.estado = flores.length > 0 ? 'anulado' : 'resuelto';
-  r.flor.estado = flores.length > 0 ? 'resuelta' : 'sin_flor';
+  r.flor.cantadas = [...flores];
+  r.flor.cobradas = [...flores];
   let termino: boolean;
   if (equiposConFlor.size === 2) {
     if (tanto === 'quiero') {
-      const g = revelarFlores(p, r, eventos);
+      const g = revelarFlores(p, r, eventos, flores);
       termino = ganarPartida(p, g.equipo, 'contra_flor_al_resto', eventos);
     } else {
       termino = sumar(p, echa, PUNTOS_CONTRA_FLOR_NO_QUERIDA, 'contra_flor_al_resto', eventos);
@@ -705,6 +752,7 @@ function finalizarRonda(
   r.ganador = ganador;
   r.truco.propuesta = null;
   eventos.push({ tipo: 'ronda_terminada', ganador });
+  if (cobrarFlores(p, r, eventos)) return;
   if (sumar(p, ganador, puntos, motivo, eventos)) return;
 
   p.fase = 'esperando_reparto';

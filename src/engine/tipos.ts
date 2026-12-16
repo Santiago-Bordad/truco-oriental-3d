@@ -30,10 +30,14 @@ export interface EstadoEnvido {
 }
 
 export interface EstadoFlor {
-  /** sin_flor: nadie tiene · contestando: flores en los dos equipos, hay que responder · resuelta. */
-  estado: 'sin_flor' | 'contestando' | 'resuelta';
-  /** Jugadores con flor, en orden de juego. */
+  /** abierta: nada pendiente · contestando: flor contra flor, el otro equipo tiene que responder. */
+  estado: 'abierta' | 'contestando';
+  /** Quiénes tienen flor (secreto: solo lo sabe el motor hasta que la cantan). */
   jugadores: number[];
+  /** Quiénes ya la cantaron, en orden. Se canta sola en tu turno, antes de tu primera carta. */
+  cantadas: number[];
+  /** Flores cuyos puntos ya se cobraron o se definieron en el contrapunto. */
+  cobradas: number[];
   ultimoCanto: CantoFlor | null;
   equipoUltimo: Equipo | null;
 }

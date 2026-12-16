@@ -22,7 +22,7 @@ export interface ReglasConfig {
   faltaEnvidoPorMalasBuenas: boolean;
   /** Si se rechaza un reviro, el que cantó se lleva lo acumulado querido hasta el canto anterior. */
   reviroNoQueridoAcumulaAnterior: boolean;
-  /** Variante: la flor sin piezas (3 del mismo palo) suma 20, como el envido. Apagada: se suman las 3 cartas. */
+  /** Flor sin piezas (3 del mismo palo): suma las 3 cartas + 20 (por defecto). Apagada: sin el +20. */
   florSinPiezaSuma20: boolean;
   /** false (por defecto): echar los perros sin restricciones. true: solo el equipo que va perdiendo. */
   limitarEcharPerros: boolean;
@@ -44,7 +44,7 @@ export const REGLAS_POR_DEFECTO: Readonly<ReglasConfig> = Object.freeze({
   senasPermitidas: true,
   faltaEnvidoPorMalasBuenas: false,
   reviroNoQueridoAcumulaAnterior: true,
-  florSinPiezaSuma20: false,
+  florSinPiezaSuma20: true,
   limitarEcharPerros: false,
   bonusMargenElo: false,
 });

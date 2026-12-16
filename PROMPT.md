@@ -173,17 +173,17 @@ Estas aclaraciones completan y desambiguan las reglas de arriba. También deben 
 10. **Respuestas en equipo:** cualquier jugador del equipo puede responder a un canto (quiero / no quiero / reviro); vale la **primera respuesta** que llega.
 11. **Música:** por ahora se genera por código (síntesis con Web Audio), pero el sistema de audio queda preparado para reemplazarla después por pistas CC0 en archivos (por ejemplo `/public/audio/musica/*.mp3`) sin tocar la lógica.
 
-### 3.12 Criterios del motor (provisorios, a confirmar)
+### 3.12 Criterios del motor (confirmados)
 
-Huecos del reglamento que el motor resuelve así hasta que se confirmen:
+Completan los huecos del reglamento. Todos tienen tests.
 
-1. **Flor sin piezas** (3 del mismo palo): se suman las 3 cartas, sin +20 (texto literal de 3.6). La variante "+20" existe como opción `florSinPiezaSuma20`.
+1. **Flor sin piezas** (3 del mismo palo): suma de las 3 cartas **+ 20** (las negras valen 0). Ej.: 7, 6 y 5 de copas = **38**. Con piezas se calcula como en 3.6, sin el +20. La versión sin el +20 queda como opción (`florSinPiezaSuma20 = false`), apagada.
 2. **Empates de envido y de flor:** gana el jugador más cercano a la mano (a la derecha del que repartió).
 3. **Después de una parda,** la mano siguiente la empieza la mano de la ronda.
 4. **Falta envido querida dentro de una cadena** (ej.: Envido → Falta): vale la falta sola, no la suma.
 5. **Reviros posibles:** Envido se puede repetir una vez (Envido-Envido); Real envido una vez; Falta envido cierra.
 6. **Con el truco ya querido** no se puede cantar envido. "El envido está primero" vale solo contra el primer grito (truco).
-7. **La flor se canta sola al repartir** (es obligatoria). Si hay flores de un solo equipo, se cobran 3 por cada una. Si hay en los dos equipos, contesta el equipo de la segunda flor: la mía es flor (3 a la flor más alta), con flor envido o contra flor al resto.
+7. **La flor se canta en el turno de cada jugador,** antes de tirar su primera carta, como en la mesa real (así el rival no se entera antes de tiempo). Como es obligatoria, si es tu turno y tenés flor el juego la canta sola, con su verso, y no te deja tirar sin cantarla. Si a alguien con flor le cantan envido, contesta con la flor y el envido no se juega. Si el otro equipo ya había cantado flor, se abre el contrapunto: la mía es flor (3 a la flor más alta), con flor envido o contra flor al resto. Las flores sin contrapunto se cobran (3 cada una) al terminar la primera mano, o al terminar la ronda si termina antes.
 8. **Echar los perros:** si hay flor en un solo equipo, se cobra esa flor y se ignora la falta. La opción `limitarEcharPerros` deja echarlos solo al equipo que va perdiendo. No se echan antes de la primera ronda ni en el pico a pico.
 9. **Pico a pico:** la primera ronda es 3v3 y después se alterna. El rango por defecto es mientras el que va ganando esté en malas. En los duelos 1v1 no se rota el repartidor; se rota una vez al terminar los tres.
 10. **Me voy al mazo:** en tu turno, o cuando tu equipo tiene que contestar un truco (equivale a no quererlo). Con un envido o una flor pendientes, primero hay que contestar.
