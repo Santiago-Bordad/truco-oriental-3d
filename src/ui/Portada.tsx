@@ -1,7 +1,9 @@
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '../store/useAppStore';
 import { onlineDisponible } from '../net/supabase';
 import { useGraficos, type Calidad } from '../store/useGraficos';
+import { PUNTOS_PRESET } from '../engine/config';
 
 const CALIDADES: { id: Calidad; nombre: string }[] = [
   { id: 'baja', nombre: 'Baja' },
@@ -9,9 +11,16 @@ const CALIDADES: { id: Calidad; nombre: string }[] = [
   { id: 'alta', nombre: 'Alta' },
 ];
 
-export default function Portada() {
+export default function Portada({
+  onJugar,
+}: {
+  onJugar: (config: { puntosTotales: number; conFlor: boolean }) => void;
+}) {
   const online = useAppStore((s) => s.online);
   const { calidad, elegidaPorUsuario, renderSoftware, elegirCalidad } = useGraficos();
+  const [configurando, setConfigurando] = useState(false);
+  const [puntos, setPuntos] = useState(30);
+  const [conFlor, setConFlor] = useState(true);
 
   return (
     <div className="portada">
@@ -45,6 +54,88 @@ export default function Portada() {
           Envido · Flor · Truco
         </motion.p>
       </motion.header>
+
+      <motion.nav
+        className="menu"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.1, duration: 0.6 }}
+      >
+        <AnimatePresence mode="wait">
+          {!configurando ? (
+            <motion.div key="botones" className="menu-botones" exit={{ opacity: 0 }}>
+              <button
+                type="button"
+                className="menu-principal"
+                onClick={() => setConfigurando(true)}
+              >
+                Jugar contra la máquina
+              </button>
+              <button type="button" disabled>
+                Online · próximamente
+              </button>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="config"
+              className="menu-config"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+            >
+              <h2>Configurar partida</h2>
+              <div className="opcion">
+                <span>A cuántos puntos</span>
+                <div className="chips">
+                  {PUNTOS_PRESET.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={p === puntos ? 'activo' : ''}
+                      onClick={() => setPuntos(p)}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="opcion">
+                <span>Flor</span>
+                <div className="chips">
+                  <button
+                    type="button"
+                    className={conFlor ? 'activo' : ''}
+                    onClick={() => setConFlor(true)}
+                  >
+                    Con flor
+                  </button>
+                  <button
+                    type="button"
+                    className={!conFlor ? 'activo' : ''}
+                    onClick={() => setConFlor(false)}
+                  >
+                    Sin flor
+                  </button>
+                </div>
+              </div>
+              <p className="opcion-nota">
+                1 contra 1 contra Don Ramón. Malas y buenas de {Math.ceil(puntos / 2)}.
+              </p>
+              <div className="fila">
+                <button type="button" onClick={() => setConfigurando(false)}>
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  className="menu-principal"
+                  onClick={() => onJugar({ puntosTotales: puntos, conFlor })}
+                >
+                  ¡A jugar!
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.nav>
 
       <div className="pie">
         {renderSoftware && (
