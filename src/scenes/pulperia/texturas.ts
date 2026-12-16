@@ -186,18 +186,3 @@ export function texturaAdobe() {
     return aTextura(canvas, [3, 1.5]);
   });
 }
-
-/** Etiqueta simple para botellas. */
-export function texturaEtiqueta(color: string, semilla: number) {
-  return memo(`etiqueta-${color}-${semilla}`, () => {
-    const { canvas, ctx } = lienzo(64, 64);
-    const r = rng(semilla);
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.fillStyle = 'rgba(40,20,10,0.8)';
-    for (let i = 0; i < 3; i++) ctx.fillRect(10, 18 + i * 10, 20 + r() * 30, 3);
-    ctx.strokeStyle = 'rgba(120,80,30,0.9)';
-    ctx.strokeRect(4, 4, 56, 56);
-    return aTextura(canvas);
-  });
-}

@@ -181,13 +181,12 @@ function Utileria() {
         </mesh>
         <mesh position={[0, 0.08, 0]}>
           <cylinderGeometry args={[0.062, 0.055, 0.16, 20, 1, true]} />
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#ffffff"
             transparent
-            opacity={0.25}
-            roughness={0.05}
-            metalness={0}
-            side={THREE.DoubleSide}
+            opacity={0.22}
+            roughness={0.1}
+            depthWrite={false}
           />
         </mesh>
       </group>

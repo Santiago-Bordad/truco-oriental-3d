@@ -1,11 +1,13 @@
 import { Suspense, lazy, useEffect } from 'react';
 import Portada from './ui/Portada';
 import { useAppStore } from './store/useAppStore';
+import { useGraficos } from './store/useGraficos';
 
 const HolaMundoScene = lazy(() => import('./scenes/HolaMundoScene'));
 
 export default function App() {
   const setOnline = useAppStore((s) => s.setOnline);
+  const calidad = useGraficos((s) => s.calidad);
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -19,7 +21,7 @@ export default function App() {
   }, [setOnline]);
 
   return (
-    <main className="app">
+    <main className={calidad === 'baja' ? 'app ligero' : 'app'}>
       <div className="escena">
         <Suspense fallback={null}>
           <HolaMundoScene />

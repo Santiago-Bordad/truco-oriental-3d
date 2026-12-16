@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { texturaAdobe, texturaEtiqueta, texturaMadera } from './texturas';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { texturaAdobe, texturaMadera } from './texturas';
 import { MESA } from './medidas';
 
 const PISO_Y = -MESA.alto;
@@ -81,37 +82,65 @@ export default function Fondo() {
   );
 }
 
+/** Une varias geometrías en una sola, pintando cada parte con su color (1 draw call). */
+function unirConColores(partes: { geo: THREE.BufferGeometry; color: string }[]) {
+  const c = new THREE.Color();
+  const geos = partes.map(({ geo, color }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    c.set(color);
+    const n = g.getAttribute('position').count;
+    const colores = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colores.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    g.deleteAttribute('uv');
+    return g;
+  });
+  const unida = mergeGeometries(geos)!;
+  geos.forEach((g) => g.dispose());
+  return unida;
+}
+
 function Estanteria() {
   const madera = useMemo(
     () => texturaMadera('estante', { ...MADERA_OSCURA, tablones: 1, semilla: 13 }),
     [],
   );
+
+  // Todas las botellas en una sola malla.
   const botellas = useMemo(() => {
     const colores = ['#1f4d2b', '#5a1a14', '#6b4a12', '#2a3d52', '#3d2a14', '#7a6a2a'];
-    const out: { x: number; y: number; h: number; r: number; color: string; seed: number }[] = [];
+    const partes: { geo: THREE.BufferGeometry; color: string }[] = [];
+    const m = new THREE.Matrix4();
     let seed = 1;
     [0.75, 1.55, 2.35].forEach((y, fila) => {
       for (let x = 0.0; x < 3.9; x += 0.28 + ((seed * 37) % 10) / 100) {
         seed++;
         if ((seed * 13 + fila) % 7 === 0) continue; // huecos
-        out.push({
-          x: 0.3 + x,
-          y,
-          h: 0.38 + ((seed * 17) % 10) / 50,
-          r: 0.06 + ((seed * 7) % 4) / 100,
-          color: colores[(seed * 5 + fila) % colores.length]!,
-          seed,
-        });
+        const h = 0.38 + ((seed * 17) % 10) / 50;
+        const r = 0.06 + ((seed * 7) % 4) / 100;
+        const vidrio = colores[(seed * 5 + fila) % colores.length]!;
+        const etiqueta = seed % 2 ? '#8a7a60' : '#7a6a48';
+        const bx = 0.3 + x;
+        const bz = (seed % 3) * 0.05 - 0.05;
+        const pieza = (geo: THREE.BufferGeometry, py: number, color: string, pz = 0) => {
+          geo.applyMatrix4(m.makeTranslation(bx, y + py, bz + pz));
+          partes.push({ geo, color });
+        };
+        pieza(new THREE.CylinderGeometry(r, r, h * 0.7, 10), h * 0.35, vidrio);
+        pieza(new THREE.PlaneGeometry(r * 1.3, h * 0.3), h * 0.35, etiqueta, r * 0.98);
+        pieza(new THREE.CylinderGeometry(r * 0.32, r, h * 0.14, 10), h * 0.76, vidrio);
+        pieza(new THREE.CylinderGeometry(r * 0.3, r * 0.3, h * 0.16, 8), h * 0.9, vidrio);
+        pieza(new THREE.CylinderGeometry(r * 0.32, r * 0.32, 0.03, 8), h, '#8b6a3e');
       }
     });
-    return out;
+    return unirConColores(partes);
   }, []);
 
   return (
     <group position={[-0.6, PISO_Y + 0.4, PARED_Z + 0.25]}>
       {[0.75, 1.55, 2.35].map((y) => (
         <group key={y}>
-          <mesh position={[2.1, y - 0.03, 0]} castShadow receiveShadow>
+          <mesh position={[2.1, y - 0.03, 0]} receiveShadow>
             <boxGeometry args={[4.4, 0.06, 0.4]} />
             <meshStandardMaterial map={madera} roughness={0.8} />
           </mesh>
@@ -124,50 +153,8 @@ function Estanteria() {
           ))}
         </group>
       ))}
-      {botellas.map((b, i) => (
-        <Botella key={i} {...b} />
-      ))}
-    </group>
-  );
-}
-
-function Botella({
-  x,
-  y,
-  h,
-  r,
-  color,
-  seed,
-}: {
-  x: number;
-  y: number;
-  h: number;
-  r: number;
-  color: string;
-  seed: number;
-}) {
-  const etiqueta = texturaEtiqueta(seed % 2 ? '#e8d9b0' : '#d6c08a', seed);
-  return (
-    <group position={[x, y, (seed % 3) * 0.05 - 0.05]}>
-      <mesh position={[0, h * 0.35, 0]}>
-        <cylinderGeometry args={[r, r, h * 0.7, 14]} />
-        <meshStandardMaterial color={color} roughness={0.15} metalness={0.1} />
-      </mesh>
-      <mesh position={[0, h * 0.35, r * 0.98]}>
-        <planeGeometry args={[r * 1.3, h * 0.3]} />
-        <meshStandardMaterial map={etiqueta} color="#8a7a60" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, h * 0.76, 0]}>
-        <cylinderGeometry args={[r * 0.32, r, h * 0.14, 14]} />
-        <meshStandardMaterial color={color} roughness={0.15} />
-      </mesh>
-      <mesh position={[0, h * 0.9, 0]}>
-        <cylinderGeometry args={[r * 0.3, r * 0.3, h * 0.16, 10]} />
-        <meshStandardMaterial color={color} roughness={0.15} />
-      </mesh>
-      <mesh position={[0, h * 1.0, 0]}>
-        <cylinderGeometry args={[r * 0.32, r * 0.32, 0.03, 10]} />
-        <meshStandardMaterial color="#8b6a3e" roughness={0.9} />
+      <mesh geometry={botellas}>
+        <meshStandardMaterial vertexColors roughness={0.2} metalness={0.1} />
       </mesh>
     </group>
   );
@@ -239,8 +226,6 @@ function Ventana() {
           <meshStandardMaterial color="#2a1a0e" roughness={0.9} />
         </mesh>
       ))}
-      {/* Luz de luna que entra */}
-      <pointLight position={[0.4, 0, 1.2]} color="#6f8fd0" intensity={1.2} distance={4} />
     </group>
   );
 }

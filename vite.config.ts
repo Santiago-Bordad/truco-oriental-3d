@@ -7,8 +7,8 @@ import pkg from './package.json' with { type: 'json' };
 // Nombre del repo en GitHub: GitHub Pages sirve el sitio en /<repo>/.
 const REPO = 'truco-oriental-3d';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? `/${REPO}/` : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? `/${REPO}/` : '/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

@@ -64,6 +64,13 @@ body,
   );
 }
 
+.ligero .titulo::before {
+  display: none;
+}
+.ligero .titulo-truco {
+  filter: none;
+}
+
 .titulo h1 {
   margin: 0;
   display: flex;
@@ -133,8 +140,51 @@ body,
   color: rgba(244, 236, 216, 0.75);
 }
 
-.estado {
+.pie {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.aviso {
+  margin: 0;
+  max-width: 34rem;
+  padding: 0.5rem 0.9rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
+  color: #ffe2b0;
+  background: rgba(60, 25, 5, 0.75);
+  border: 1px solid rgba(242, 193, 78, 0.4);
+  border-radius: 6px;
+}
+
+.calidad {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  color: rgba(244, 236, 216, 0.75);
+}
+.calidad button {
+  font: inherit;
+  color: inherit;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(241, 217, 160, 0.35);
+  background: rgba(20, 10, 4, 0.5);
+  cursor: pointer;
+}
+.calidad button.activo {
+  color: #1b120c;
+  background: #e2bf6e;
+  border-color: #e2bf6e;
+}
+
+.estado {
   font-family: system-ui, sans-serif;
   font-size: 0.8rem;
   opacity: 0.7;
