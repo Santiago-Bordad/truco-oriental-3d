@@ -1,0 +1,25 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.log
+*.tsbuildinfo
+
+# Claves: nunca se commitean
+.env
+.env.*
+!.env.example
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Copia en PDF de la especificación (la fuente es PROMPT.md)
+*.pdf
