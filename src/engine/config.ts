@@ -13,14 +13,18 @@ export interface ReglasConfig {
   /** Segundos por acción; null = sin límite (solo privadas y contra bots). */
   tiempoPorTurno: 15 | 25 | 40 | null;
   conFlor: boolean;
-  /** Pico a pico en 3v3 mientras se está en malas. */
+  /** Pico a pico en 3v3: se alternan rondas 3v3 y rondas 1v1 contra el de enfrente. */
   picaPica: boolean;
+  /** Hasta qué puntaje (del que va ganando) se juega pico a pico. null = mientras se está en malas. */
+  picaPicaHasta: number | null;
   senasPermitidas: boolean;
   /** false (por defecto): la falta vale lo que le falta al que va ganando para terminar el partido. */
   faltaEnvidoPorMalasBuenas: boolean;
   /** Si se rechaza un reviro, el que cantó se lleva lo acumulado querido hasta el canto anterior. */
   reviroNoQueridoAcumulaAnterior: boolean;
-  /** false (por defecto): echar los perros sin restricciones. */
+  /** Variante: la flor sin piezas (3 del mismo palo) suma 20, como el envido. Apagada: se suman las 3 cartas. */
+  florSinPiezaSuma20: boolean;
+  /** false (por defecto): echar los perros sin restricciones. true: solo el equipo que va perdiendo. */
   limitarEcharPerros: boolean;
   /** Bonus de ELO por margen de victoria (solo ranked, calculado en el servidor). */
   bonusMargenElo: boolean;
@@ -36,9 +40,11 @@ export const REGLAS_POR_DEFECTO: Readonly<ReglasConfig> = Object.freeze({
   tiempoPorTurno: 25,
   conFlor: true,
   picaPica: false,
+  picaPicaHasta: null,
   senasPermitidas: true,
   faltaEnvidoPorMalasBuenas: false,
   reviroNoQueridoAcumulaAnterior: true,
+  florSinPiezaSuma20: false,
   limitarEcharPerros: false,
   bonusMargenElo: false,
 });
