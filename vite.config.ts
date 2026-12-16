@@ -18,7 +18,7 @@ export default defineConfig(({ command }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Truco Oriental 3D',
+        name: 'Truco UY',
         short_name: 'Truco UY',
         description: 'Truco uruguayo en 3D: contra bots, con amigos u online con ranking.',
         lang: 'es-UY',

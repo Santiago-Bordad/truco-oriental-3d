@@ -1,5 +1,5 @@
 
-# Proyecto: "Truco Oriental 3D" — Truco uruguayo multijugador en 3D
+# Proyecto: "Truco UY" — Truco uruguayo multijugador en 3D
 
 Sos un desarrollador senior full-stack y game developer. Vas a construir de punta a punta un juego web de **Truco uruguayo** en 3D, jugable desde el navegador sin descargar nada, instalable como app (PWA), publicado en **GitHub Pages**, con multijugador online, bots, ELO y ranking mundial.
 
