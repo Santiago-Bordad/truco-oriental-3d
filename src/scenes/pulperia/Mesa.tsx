@@ -53,7 +53,8 @@ function Pata({ x, z }: { x: number; z: number }) {
   );
 }
 
-export default function Mesa() {
+/** decorado 'juego': sin mazo ni porotos de adorno (la partida pone los suyos). */
+export default function Mesa({ decorado = 'menu' }: { decorado?: 'menu' | 'juego' }) {
   const madera = useMaderaMesa();
   const maderaR = useMaderaMesa(true);
   const pano = texturaPano();
@@ -118,13 +119,13 @@ export default function Mesa() {
       <Pata x={mx} z={-mz} />
       <Pata x={-mx} z={-mz} />
 
-      <Utileria />
+      <Utileria conMazo={decorado === 'menu'} />
     </group>
   );
 }
 
 /** Mate, vaso de vino, mazo y porotos sobre la mesa. */
-function Utileria() {
+function Utileria({ conMazo }: { conMazo: boolean }) {
   const dorso = useMemo(() => crearDorsoClasico(), []);
   const mate = useMemo(() => {
     const p: [number, number][] = [
@@ -191,31 +192,35 @@ function Utileria() {
         </mesh>
       </group>
 
-      {/* Mazo de cartas */}
-      <group position={[0.85, 0.03, 0.55]} rotation={[0, 0.3, 0]}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[0.3, 0.06, 0.44]} />
-          <meshStandardMaterial color="#e9e0c8" roughness={0.9} />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.031, 0]}>
-          <planeGeometry args={[0.3, 0.44]} />
-          <meshStandardMaterial map={dorso} roughness={0.6} />
-        </mesh>
-      </group>
+      {/* Mazo de cartas y porotos de adorno (solo en el menú) */}
+      {conMazo && (
+        <>
+          <group position={[0.85, 0.03, 0.55]} rotation={[0, 0.3, 0]}>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[0.3, 0.06, 0.44]} />
+              <meshStandardMaterial color="#e9e0c8" roughness={0.9} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.031, 0]}>
+              <planeGeometry args={[0.3, 0.44]} />
+              <meshStandardMaterial map={dorso} roughness={0.6} />
+            </mesh>
+          </group>
 
-      {/* Porotos para contar los tantos */}
-      {porotos.map((p, i) => (
-        <mesh
-          key={i}
-          position={[p.x, 0.012, p.z]}
-          rotation={[0, p.rot, 0]}
-          scale={[1, 0.55, 0.7]}
-          castShadow
-        >
-          <sphereGeometry args={[0.022, 10, 8]} />
-          <meshStandardMaterial color="#efe6d2" roughness={0.5} />
-        </mesh>
-      ))}
+          {/* Porotos para contar los tantos */}
+          {porotos.map((p, i) => (
+            <mesh
+              key={i}
+              position={[p.x, 0.012, p.z]}
+              rotation={[0, p.rot, 0]}
+              scale={[1, 0.55, 0.7]}
+              castShadow
+            >
+              <sphereGeometry args={[0.022, 10, 8]} />
+              <meshStandardMaterial color="#efe6d2" roughness={0.5} />
+            </mesh>
+          ))}
+        </>
+      )}
     </group>
   );
 }
