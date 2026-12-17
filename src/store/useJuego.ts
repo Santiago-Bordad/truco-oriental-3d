@@ -170,6 +170,20 @@ export const useJuego = create<JuegoState>((set, get) => {
           versos: null,
           resaltar: null,
         });
+      } else if (e.tipo === 'flor_negada') {
+        info.canto = true;
+        decir(
+          e.jugador === MI_ASIENTO
+            ? 'Tenías flor y no la cantaste.'
+            : `${NOMBRES[e.jugador]} tenía flor y no la cantó.`,
+        );
+        nuevas.push({
+          id: idBurbuja++,
+          jugador: e.jugador,
+          titulo: `¡${e.valor} de flor sin cantar!`,
+          versos: null,
+          resaltar: null,
+        });
       } else if (e.tipo === 'puntos') {
         resumen = [...resumen, { equipo: e.equipo, puntos: e.puntos, motivo: e.motivo }];
         huboPuntos = true;
@@ -236,6 +250,8 @@ export const useJuego = create<JuegoState>((set, get) => {
     const p = get().partida;
     if (!p || p.fase === 'terminada') return;
     if (p.fase === 'esperando_reparto') {
+      // En el modo de prueba no se reparte solo: se elige repetir la mano o seguir.
+      if (get().opciones.escenario) return;
       diferir(() => ejecutar({ tipo: 'repartir' }), PAUSA_ENTRE_RONDAS_MS);
       return;
     }

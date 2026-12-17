@@ -45,6 +45,26 @@ describe('escenarios armados del modo de prueba', () => {
     expect(arrancar(e).ronda!.flor.jugadores.sort()).toEqual([0, 1]);
   });
 
+  it('flor no cantada / envido con flor: vos con flor (38, envido 33), el bot sin flor', () => {
+    const e = esc('Flor no cantada / envido con flor');
+    const m = cartasDe([e.muestra])[0]!;
+    expect(calcularFlor(cartasDe(e.mias), m)).toBe(38);
+    expect(calcularEnvido(cartasDe(e.mias), m)).toBe(33);
+    expect(calcularFlor(cartasDe(e.bot), m)).toBeNull();
+    // Envido callando la flor: se juega con el tanto y al final el bot se cobra la flor.
+    let p = arrancar(e);
+    for (const a of [
+      { tipo: 'cantar_envido', jugador: 0, canto: 'envido' },
+      { tipo: 'responder', jugador: 1, respuesta: 'quiero' },
+      { tipo: 'irse_al_mazo', jugador: 0 },
+    ] as const) {
+      const r = aplicar(p, a);
+      if (!r.ok) throw new Error(r.error);
+      p = r.partida;
+    }
+    expect(p.puntos).toEqual([2, 4]); // 2 del envido; 1 del mazo + 3 de la flor negada
+  });
+
   it('regla del 12: el 12 de la muestra le gana al 1 de espada', () => {
     const e = esc('Regla del 12');
     const m = cartasDe([e.muestra])[0]!;

@@ -25,6 +25,16 @@ export const ESCENARIOS_ARMADOS: Escenario[] = [
     mano: 'yo',
   },
   {
+    // Probá las tres cosas: cantar Flor, cantar Envido callándola, o tirar sin cantarla.
+    nombre: 'Flor no cantada / envido con flor',
+    mias: ['7c', '6c', '5c'], // 38 de flor; 33 de envido
+    bot: ['5b', '4b', '3e'], // sin flor, 29 de envido
+    muestra: '3o',
+    puntos: [0, 0],
+    puntosTotales: 30,
+    mano: 'yo',
+  },
+  {
     nombre: 'Regla del 12',
     mias: ['12o', '3c', '7b'], // la muestra es el 2 de oro: el 12 de oro vale como el 2
     bot: ['1e', '7e', '4b'],

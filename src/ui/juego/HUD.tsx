@@ -25,6 +25,7 @@ const MOTIVO: Record<MotivoPuntos, string> = {
   flor: 'Flor',
   con_flor_envido: 'Con flor envido',
   contra_flor_al_resto: 'Contra flor al resto',
+  flor_negada: 'Flor negada (no la cantó)',
   falta_envido_perros: 'Falta envido (perros)',
   truco: 'Ronda',
   truco_no_querido: 'Truco no querido',
@@ -205,9 +206,14 @@ export default function HUD({ onMenu, onSalir }: { onMenu: () => void; onSalir: 
                 </button>
               )}
               {opciones.escenario && (
-                <button type="button" onClick={revancha}>
-                  Repetir la mano
-                </button>
+                <>
+                  <button type="button" className="primario" onClick={revancha}>
+                    Repetir la mano
+                  </button>
+                  <button type="button" onClick={() => hacer({ tipo: 'repartir' })}>
+                    Siguiente ronda
+                  </button>
+                </>
               )}
             </div>
           </motion.div>
