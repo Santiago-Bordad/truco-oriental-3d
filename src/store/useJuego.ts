@@ -2,15 +2,17 @@ import { create } from 'zustand';
 import {
   aplicar,
   crearPartida,
+  iniciarRondaConCartas,
   type Accion,
   type Equipo,
   type Evento,
   type MotivoPuntos,
   type Partida,
-  type ReglasConfig,
 } from '../engine';
-import { decidirBasico } from '../bot/basico';
+import { decidirBot, type Dificultad } from '../bot';
 import { fraseAlAzar } from '../game/frases';
+import { cartasDe, validarEscenario, type Escenario } from '../game/escenarios';
+import { callarVoz, decir } from '../audio/voz';
 
 export const MI_ASIENTO = 0;
 export const NOMBRES = ['Vos', 'Don Ramón'];
@@ -59,15 +61,23 @@ export interface LineaResumen {
   motivo: MotivoPuntos;
 }
 
+/** Lo que se elige al crear la partida. */
+export interface OpcionesPartida {
+  puntosTotales: number;
+  dificultad: Dificultad;
+  /** Modo de prueba: primera ronda con cartas y puntajes elegidos. */
+  escenario?: Escenario;
+}
+
 interface JuegoState {
   partida: Partida | null;
-  config: Partial<ReglasConfig>;
+  opciones: OpcionesPartida;
   /** Se incrementa con cada reparto (para reiniciar las animaciones de las cartas). */
   rondaId: number;
   burbujas: Burbuja[];
   resumen: LineaResumen[];
   error: string | null;
-  iniciar: (config?: Partial<ReglasConfig>) => void;
+  iniciar: (opciones: OpcionesPartida) => void;
   jugar: (accion: Accion) => boolean;
   revancha: () => void;
   salir: () => void;
@@ -98,6 +108,7 @@ export const useJuego = create<JuegoState>((set, get) => {
         const canto = e.tipo === 'canto' ? e.canto : e.respuesta;
         const versos = fraseAlAzar(canto);
         if (versos) huboVerso = true;
+        decir(versos ? versos.join('. ') : nombreCanto(canto));
         nuevas.push({
           id: idBurbuja++,
           jugador: e.jugador,
@@ -106,6 +117,7 @@ export const useJuego = create<JuegoState>((set, get) => {
           resaltar: versos ? nombreCanto(canto).toLowerCase() : null,
         });
       } else if (e.tipo === 'tanto') {
+        decir(`${e.valor}${e.tipoTanto === 'flor' ? ' de flor' : ''}`);
         nuevas.push({
           id: idBurbuja++,
           jugador: e.jugador,
@@ -154,7 +166,7 @@ export const useJuego = create<JuegoState>((set, get) => {
       return;
     }
     for (const bot of BOTS) {
-      const accion = decidirBasico(p, bot);
+      const accion = decidirBot(p, bot, get().opciones.dificultad);
       if (accion) {
         const pausa = (huboVerso ? PAUSA_VERSO_MS : PAUSA_BOT_MS) + Math.random() * 500;
         temporizador = setTimeout(() => ejecutar(accion), pausa);
@@ -165,25 +177,45 @@ export const useJuego = create<JuegoState>((set, get) => {
 
   return {
     partida: null,
-    config: {},
+    opciones: { puntosTotales: 30, dificultad: 'medio' },
     rondaId: 0,
     burbujas: [],
     resumen: [],
     error: null,
-    iniciar: (config = {}) => {
+    iniciar: (opciones) => {
       clearTimeout(temporizador);
+      callarVoz();
+      const esc = opciones.escenario;
+      if (esc && validarEscenario(esc) !== null) {
+        set({ error: validarEscenario(esc) });
+        return;
+      }
       const partida = crearPartida({
-        config: { ...config, modo: '1v1' },
+        config: { puntosTotales: esc?.puntosTotales ?? opciones.puntosTotales, modo: '1v1' },
         semilla: Math.floor(Math.random() * 2 ** 31),
-        repartidor: Math.random() < 0.5 ? 0 : 1,
+        // La mano es el de la derecha del que reparte.
+        repartidor: esc ? (esc.mano === 'yo' ? 1 : 0) : Math.random() < 0.5 ? 0 : 1,
       });
-      set({ partida, config, burbujas: [], resumen: [], error: null });
-      ejecutar({ tipo: 'repartir' });
+      set({ partida, opciones, burbujas: [], resumen: [], error: null });
+      if (!esc) {
+        ejecutar({ tipo: 'repartir' });
+        return;
+      }
+      partida.puntos = [...esc.puntos];
+      const r = iniciarRondaConCartas(
+        partida,
+        [cartasDe(esc.mias), cartasDe(esc.bot)],
+        cartasDe([esc.muestra])[0]!,
+      );
+      set({ partida: r.partida });
+      procesar(r.eventos);
+      programar();
     },
     jugar: (accion) => ejecutar(accion),
-    revancha: () => get().iniciar(get().config),
+    revancha: () => get().iniciar(get().opciones),
     salir: () => {
       clearTimeout(temporizador);
+      callarVoz();
       set({ partida: null, burbujas: [], resumen: [], error: null });
     },
   };

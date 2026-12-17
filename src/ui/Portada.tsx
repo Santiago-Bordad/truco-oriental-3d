@@ -2,25 +2,28 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '../store/useAppStore';
 import { onlineDisponible } from '../net/supabase';
-import { useGraficos, type Calidad } from '../store/useGraficos';
+import { useGraficos } from '../store/useGraficos';
+import { useOpciones } from '../store/useOpciones';
 import { PUNTOS_PRESET } from '../engine/config';
-
-const CALIDADES: { id: Calidad; nombre: string }[] = [
-  { id: 'baja', nombre: 'Baja' },
-  { id: 'media', nombre: 'Media' },
-  { id: 'alta', nombre: 'Alta' },
-];
+import { DIFICULTADES, type Dificultad } from '../bot';
 
 export default function Portada({
   onJugar,
+  onPrueba,
+  onOpciones,
+  onCreditos,
 }: {
-  onJugar: (config: { puntosTotales: number; conFlor: boolean }) => void;
+  onJugar: (opciones: { puntosTotales: number; dificultad: Dificultad }) => void;
+  onPrueba: () => void;
+  onOpciones: () => void;
+  onCreditos: () => void;
 }) {
   const online = useAppStore((s) => s.online);
-  const { calidad, elegidaPorUsuario, renderSoftware, elegirCalidad } = useGraficos();
+  const renderSoftware = useGraficos((s) => s.renderSoftware);
+  const modoPrueba = useOpciones((s) => s.modoPrueba);
   const [configurando, setConfigurando] = useState(false);
   const [puntos, setPuntos] = useState(30);
-  const [conFlor, setConFlor] = useState(true);
+  const [dificultad, setDificultad] = useState<Dificultad>('medio');
 
   return (
     <div className="portada">
@@ -71,6 +74,19 @@ export default function Portada({
               >
                 Jugar contra la máquina
               </button>
+              {modoPrueba && (
+                <button type="button" className="menu-prueba" onClick={onPrueba}>
+                  Modo de prueba
+                </button>
+              )}
+              <div className="fila">
+                <button type="button" onClick={onOpciones}>
+                  Opciones
+                </button>
+                <button type="button" onClick={onCreditos}>
+                  Créditos
+                </button>
+              </div>
               <button type="button" disabled>
                 Online · próximamente
               </button>
@@ -99,23 +115,22 @@ export default function Portada({
                 </div>
               </div>
               <div className="opcion">
-                <span>Flor</span>
+                <span>Dificultad</span>
                 <div className="chips">
-                  <button
-                    type="button"
-                    className={conFlor ? 'activo' : ''}
-                    onClick={() => setConFlor(true)}
-                  >
-                    Con flor
-                  </button>
-                  <button
-                    type="button"
-                    className={!conFlor ? 'activo' : ''}
-                    onClick={() => setConFlor(false)}
-                  >
-                    Sin flor
-                  </button>
+                  {DIFICULTADES.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className={d.id === dificultad ? 'activo' : ''}
+                      onClick={() => setDificultad(d.id)}
+                    >
+                      {d.nombre}
+                    </button>
+                  ))}
                 </div>
+                <small className="opcion-desc">
+                  {DIFICULTADES.find((d) => d.id === dificultad)!.descripcion}
+                </small>
               </div>
               <p className="opcion-nota">
                 1 contra 1 contra Don Ramón. Malas y buenas de {Math.ceil(puntos / 2)}.
@@ -127,7 +142,7 @@ export default function Portada({
                 <button
                   type="button"
                   className="menu-principal"
-                  onClick={() => onJugar({ puntosTotales: puntos, conFlor })}
+                  onClick={() => onJugar({ puntosTotales: puntos, dificultad })}
                 >
                   ¡A jugar!
                 </button>
@@ -144,20 +159,6 @@ export default function Portada({
             “aceleración por hardware” en la configuración del navegador.
           </p>
         )}
-        <div className="calidad" role="group" aria-label="Calidad gráfica">
-          <span>Gráficos{elegidaPorUsuario ? '' : ' (auto)'}:</span>
-          {CALIDADES.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={c.id === calidad ? 'activo' : ''}
-              aria-pressed={c.id === calidad}
-              onClick={() => elegirCalidad(c.id)}
-            >
-              {c.nombre}
-            </button>
-          ))}
-        </div>
         <div className="estado">
           <span className={online ? 'punto verde' : 'punto gris'} />
           {online ? 'Con conexión' : 'Sin conexión (modo offline)'}

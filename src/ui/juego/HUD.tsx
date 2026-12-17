@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   accionesValidas,
   calcularFlor,
+  nombreCarta,
   pendiente,
   puntosDeMalas,
   type Accion,
@@ -10,6 +11,9 @@ import {
   type Respuesta,
 } from '../../engine';
 import { MI_ASIENTO, NOMBRES, nombreCanto, useJuego } from '../../store/useJuego';
+import { useOpciones } from '../../store/useOpciones';
+import { callarVoz } from '../../audio/voz';
+import { DIFICULTADES } from '../../bot';
 import Contador from './Contador';
 import Globo from './Globo';
 
@@ -49,7 +53,9 @@ function PanelPerros({
   return (
     <div className="panel-perros">
       <h3>¡Te echaron los perros!</h3>
-      <p className="panel-perros-ley">{enLey ? 'En ley (tenés flor)' : 'A punto (sin flor)'}</p>
+      <p className="panel-perros-ley">
+        {enLey ? 'En ley (tenés flor)' : 'A punto (no tenés flor)'}
+      </p>
       <div className="fila">
         <span>{enLey ? 'Contra flor al resto' : 'Falta envido'}</span>
         {opcion('quiero', tanto, setTanto, 'Quiero')}
@@ -67,13 +73,23 @@ function PanelPerros({
   );
 }
 
-export default function HUD({ onSalir }: { onSalir: () => void }) {
+export default function HUD({
+  onSalir,
+  onOpciones,
+}: {
+  onSalir: () => void;
+  onOpciones: () => void;
+}) {
+  const opciones = useJuego((s) => s.opciones);
+  const musica = useOpciones((s) => s.musica);
+  const voz = useOpciones((s) => s.voz);
+  const cambiar = useOpciones((s) => s.cambiar);
+  const conSonido = musica || voz;
   const partida = useJuego((s) => s.partida);
   const resumen = useJuego((s) => s.resumen);
   const burbuja = useJuego((s) => s.burbujas.find((b) => b.jugador === MI_ASIENTO));
   const jugar = useJuego((s) => s.jugar);
   const revancha = useJuego((s) => s.revancha);
-  const [confirmarMazo, setConfirmarMazo] = useState(false);
 
   const validas = useMemo(() => (partida ? accionesValidas(partida, MI_ASIENTO) : []), [partida]);
   if (!partida) return null;
@@ -82,7 +98,6 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
   const total = partida.config.puntosTotales;
   const hay = (pred: (a: Accion) => boolean) => validas.find(pred);
   const hacer = (a: Accion) => {
-    setConfirmarMazo(false);
     jugar(a);
   };
 
@@ -121,8 +136,7 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
   const mazo = hay((a) => a.tipo === 'irse_al_mazo');
   const perros = hay((a) => a.tipo === 'echar_perros');
   const debePerros = pend?.tipo === 'perros' && pend.equipo === 0;
-  const enLey =
-    !!r && partida.config.conFlor && calcularFlor(r.iniciales[MI_ASIENTO]!, r.muestra) !== null;
+  const enLey = !!r && calcularFlor(r.iniciales[MI_ASIENTO]!, r.muestra) !== null;
 
   const ganoRonda = r?.terminada ? r.ganador : null;
 
@@ -133,12 +147,44 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
           <Contador nombre={EQUIPOS[0]!} puntos={partida.puntos[0]} total={total} propio />
           <Contador nombre={EQUIPOS[1]!} puntos={partida.puntos[1]} total={total} propio={false} />
           <div className="marcador-pie">
-            A {total} · malas y buenas de {puntosDeMalas(total)}
+            A {total} · malas y buenas de {puntosDeMalas(total)} ·{' '}
+            {DIFICULTADES.find((d) => d.id === opciones.dificultad)?.nombre}
+            {opciones.escenario ? ' · prueba' : ''}
           </div>
         </div>
-        <button type="button" className="boton-salir" onClick={onSalir}>
-          Salir
-        </button>
+        <div className="hud-derecha">
+          <div className="fila">
+            <button
+              type="button"
+              className="boton-icono"
+              aria-label={conSonido ? 'Silenciar' : 'Activar sonido'}
+              title={conSonido ? 'Silenciar' : 'Activar sonido'}
+              onClick={() => {
+                if (conSonido) callarVoz();
+                cambiar({ musica: !conSonido, voz: !conSonido });
+              }}
+            >
+              {conSonido ? '🔊' : '🔇'}
+            </button>
+            <button
+              type="button"
+              className="boton-icono"
+              aria-label="Opciones"
+              title="Opciones"
+              onClick={onOpciones}
+            >
+              ⚙
+            </button>
+            <button type="button" className="boton-salir" onClick={onSalir}>
+              Salir
+            </button>
+          </div>
+          {r && (
+            <div className="chip-muestra" title="La muestra">
+              Muestra: <strong>{nombreCarta(r.muestra)}</strong>
+            </div>
+          )}
+        </div>
       </div>
 
       <AnimatePresence>
@@ -155,11 +201,18 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
                 +{l.puntos} {EQUIPOS[l.equipo]} · {MOTIVO[l.motivo]}
               </p>
             ))}
-            {perros && (
-              <button type="button" className="perros" onClick={() => hacer(perros)}>
-                Echar los perros
-              </button>
-            )}
+            <div className="fila">
+              {perros && (
+                <button type="button" className="perros" onClick={() => hacer(perros)}>
+                  Echar los perros
+                </button>
+              )}
+              {opciones.escenario && (
+                <button type="button" onClick={revancha}>
+                  Repetir la mano
+                </button>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -183,16 +236,11 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
               {texto}
             </button>
           ))}
-          {mazo &&
-            (confirmarMazo ? (
-              <button type="button" className="mazo confirmar" onClick={() => hacer(mazo)}>
-                ¿Seguro? Me voy
-              </button>
-            ) : (
-              <button type="button" className="mazo" onClick={() => setConfirmarMazo(true)}>
-                Me voy al mazo
-              </button>
-            ))}
+          {mazo && (
+            <button type="button" className="mazo" onClick={() => hacer(mazo)}>
+              Me voy al mazo
+            </button>
+          )}
         </div>
       </div>
 
@@ -206,7 +254,7 @@ export default function HUD({ onSalir }: { onSalir: () => void }) {
               </p>
               <div className="fila">
                 <button type="button" className="primario" onClick={revancha}>
-                  Revancha
+                  {opciones.escenario ? 'Repetir la mano' : 'Revancha'}
                 </button>
                 <button type="button" onClick={onSalir}>
                   Volver al menú

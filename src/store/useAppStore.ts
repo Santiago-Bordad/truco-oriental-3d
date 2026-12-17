@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Pantalla = 'inicio' | 'juego';
+export type Pantalla = 'inicio' | 'juego' | 'prueba';
 
 interface AppState {
   pantalla: Pantalla;
