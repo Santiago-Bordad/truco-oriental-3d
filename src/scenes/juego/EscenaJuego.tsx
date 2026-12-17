@@ -16,7 +16,7 @@ import {
   poseMano,
   poseRival,
 } from './disposicion';
-import { precargarCartas, texturaDorso } from '../cartas/texturasCartas';
+import { fijarAnisotropia, precargarCartas, texturaDorso } from '../cartas/texturasCartas';
 import { accionesValidas, equipoDe, idCarta, pendiente, poder, type Carta } from '../../engine';
 import { MI_ASIENTO, NOMBRES, useJuego } from '../../store/useJuego';
 import Globo from '../../ui/juego/Globo';
@@ -66,7 +66,12 @@ function Mazo() {
       </mesh>
       <mesh rotation={[PLANO_ARRIBA, 0, 0]} position={[0, 0.031, 0]}>
         <planeGeometry args={[ANCHO, ALTO]} />
-        <meshStandardMaterial map={texturaDorso()} roughness={0.6} alphaTest={0.5} />
+        <meshBasicMaterial
+          map={texturaDorso()}
+          color="#f2f2f2"
+          alphaTest={0.5}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -76,6 +81,7 @@ function CartasEnMesa() {
   const partida = useJuego((s) => s.partida);
   const rondaId = useJuego((s) => s.rondaId);
   const jugar = useJuego((s) => s.jugar);
+  const esperando = useJuego((s) => s.esperando);
   const { aspecto, camara } = useCamara();
   const r = partida?.ronda;
 
@@ -104,10 +110,10 @@ function CartasEnMesa() {
         desde={SALIDA_MAZO}
         retraso={reparto(k * 2 + 1)}
         destino={poseMano(camara, aspecto, i, mias.length)}
-        interactiva={jugables.has(id)}
+        interactiva={jugables.has(id) && !esperando}
         apagada={!jugables.has(id) && !r.terminada}
         onClick={
-          jugables.has(id)
+          jugables.has(id) && !esperando
             ? () => jugar({ tipo: 'jugar_carta', jugador: MI_ASIENTO, carta: id })
             : undefined
         }
@@ -185,6 +191,13 @@ function RivalConGlobo() {
   );
 }
 
+/** Sube el filtrado anisotrópico de las cartas al máximo que permita la placa. */
+function FiltradoCartas() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => fijarAnisotropia(gl.capabilities.getMaxAnisotropy()), [gl]);
+  return null;
+}
+
 export default function EscenaJuego() {
   useEffect(() => precargarCartas(), []);
   return (
@@ -193,6 +206,7 @@ export default function EscenaJuego() {
       camara={{ position: [0, 2.95, 2.65], lookAt: [0, -0.4, -0.3], fov: 50 }}
     >
       <CamaraJugador />
+      <FiltradoCartas />
       <Mazo />
       <CartasEnMesa />
       <RivalConGlobo />

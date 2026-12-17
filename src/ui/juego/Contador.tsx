@@ -18,7 +18,7 @@ function Cuadradito({ puntos }: { puntos: number }) {
       {palitos.slice(0, puntos).map(([x1, y1, x2, y2], i) => (
         <g key={i} className="fosforo">
           <line x1={x1} y1={y1} x2={x2} y2={y2} />
-          <circle cx={x2} cy={y2} r={1.8} />
+          <circle cx={x2} cy={y2} r={2.1} />
         </g>
       ))}
     </svg>
@@ -54,7 +54,10 @@ export default function Contador({
     <div className={propio ? 'contador propio' : 'contador'}>
       <div className="contador-cabeza">
         <span>{nombre}</span>
-        <strong>{puntos}</strong>
+        <span className="contador-numero">
+          <strong>{puntos}</strong>
+          <small>{puntos < malas ? 'malas' : 'buenas'}</small>
+        </span>
       </div>
       <div className="contador-tramos">
         <Tramo puntos={enMalas} total={malas} />

@@ -12,7 +12,9 @@ import {
 import { decidirBot, type Dificultad } from '../bot';
 import { fraseAlAzar } from '../game/frases';
 import { cartasDe, validarEscenario, type Escenario } from '../game/escenarios';
-import { callarVoz, decir } from '../audio/voz';
+import { callarVoz, decir, pausarVoz, vozOcupada } from '../audio/voz';
+import { sonidoCarta, sonidoPuntos, sonidoReparto } from '../audio/efectos';
+import { useOpciones } from './useOpciones';
 
 export const MI_ASIENTO = 0;
 export const NOMBRES = ['Vos', 'Don Ramón'];
@@ -77,6 +79,11 @@ interface JuegoState {
   burbujas: Burbuja[];
   resumen: LineaResumen[];
   error: string | null;
+  /** Se está mostrando lo último que pasó (voz, globos, animación): todavía no se puede jugar. */
+  esperando: boolean;
+  /** Menú de pausa abierto: el juego se detiene. */
+  pausado: boolean;
+  pausar: (pausado: boolean) => void;
   iniciar: (opciones: OpcionesPartida) => void;
   jugar: (accion: Accion) => boolean;
   revancha: () => void;
@@ -86,28 +93,65 @@ interface JuegoState {
 let temporizador: ReturnType<typeof setTimeout> | undefined;
 let idBurbuja = 1;
 
-const PAUSA_BOT_MS = 1100;
-const PAUSA_VERSO_MS = 3800;
-const PAUSA_ENTRE_RONDAS_MS = 3200;
+const PAUSA_BOT_MS = 700;
+const PAUSA_ENTRE_RONDAS_MS = 2600;
+/** Cuánto se espera, como mínimo, para que se vea lo que pasó (con y sin voz). */
+const MINIMO_MS = {
+  verso: { conVoz: 900, sinVoz: 3200 },
+  canto: { conVoz: 400, sinVoz: 1100 },
+  carta: 650,
+  reparto: 1300,
+  nada: 250,
+};
+const MAXIMO_VOZ_MS = 20000;
+
+interface Presentacion {
+  verso: boolean;
+  canto: boolean;
+  carta: boolean;
+  reparto: boolean;
+}
+
+/** Tareas esperando a que se cierre el menú de pausa. */
+let pendientesPausa: (() => void)[] = [];
+let generacion = 0;
 
 export const useJuego = create<JuegoState>((set, get) => {
   function quitarBurbuja(id: number, ms: number) {
     setTimeout(() => set((s) => ({ burbujas: s.burbujas.filter((b) => b.id !== id) })), ms);
   }
 
-  /** Convierte eventos del motor en globos, resumen de puntos, etc. Devuelve si hubo verso. */
-  function procesar(eventos: Evento[]): boolean {
-    let huboVerso = false;
+  /** Corre `fn` dentro de `ms`, salvo que el juego esté en pausa (entonces, al reanudar). */
+  function diferir(fn: () => void, ms: number) {
+    const gen = generacion;
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => {
+      if (gen !== generacion) return;
+      if (get().pausado) pendientesPausa.push(fn);
+      else fn();
+    }, ms);
+  }
+
+  /** Convierte eventos del motor en globos, resumen de puntos, voz y sonidos. */
+  function procesar(eventos: Evento[]): Presentacion {
+    const info: Presentacion = { verso: false, canto: false, carta: false, reparto: false };
+    let huboPuntos = false;
     const nuevas: Burbuja[] = [];
     let { resumen, rondaId } = get();
     for (const e of eventos) {
       if (e.tipo === 'reparto') {
         resumen = [];
         rondaId++;
+        info.reparto = true;
+        sonidoReparto();
+      } else if (e.tipo === 'carta') {
+        info.carta = true;
+        sonidoCarta();
       } else if (e.tipo === 'canto' || e.tipo === 'respuesta') {
         const canto = e.tipo === 'canto' ? e.canto : e.respuesta;
         const versos = fraseAlAzar(canto);
-        if (versos) huboVerso = true;
+        if (versos) info.verso = true;
+        info.canto = true;
         decir(versos ? versos.join('. ') : nombreCanto(canto));
         nuevas.push({
           id: idBurbuja++,
@@ -117,6 +161,7 @@ export const useJuego = create<JuegoState>((set, get) => {
           resaltar: versos ? nombreCanto(canto).toLowerCase() : null,
         });
       } else if (e.tipo === 'tanto') {
+        info.canto = true;
         decir(`${e.valor}${e.tipoTanto === 'flor' ? ' de flor' : ''}`);
         nuevas.push({
           id: idBurbuja++,
@@ -127,6 +172,7 @@ export const useJuego = create<JuegoState>((set, get) => {
         });
       } else if (e.tipo === 'puntos') {
         resumen = [...resumen, { equipo: e.equipo, puntos: e.puntos, motivo: e.motivo }];
+        huboPuntos = true;
       }
     }
     // Un solo globo por jugador a la vez: el último reemplaza a los anteriores.
@@ -138,8 +184,37 @@ export const useJuego = create<JuegoState>((set, get) => {
       rondaId,
       burbujas: [...s.burbujas.filter((b) => !porJugador.has(b.jugador)), ...reemplazos],
     }));
-    for (const b of reemplazos) quitarBurbuja(b.id, b.versos ? PAUSA_VERSO_MS + 600 : 2200);
-    return huboVerso;
+    for (const b of reemplazos) quitarBurbuja(b.id, b.versos ? 4400 : 2200);
+    if (huboPuntos) sonidoPuntos();
+    return info;
+  }
+
+  /**
+   * Espera a que termine de verse y de oírse lo que pasó (animación y voz) y recién
+   * entonces sigue: así los botones aparecen cuando Don Ramón terminó de hablar.
+   */
+  function presentar(info: Presentacion) {
+    set({ esperando: true });
+    const conVoz = useOpciones.getState().voz;
+    const minimo = info.verso
+      ? MINIMO_MS.verso[conVoz ? 'conVoz' : 'sinVoz']
+      : info.canto
+        ? MINIMO_MS.canto[conVoz ? 'conVoz' : 'sinVoz']
+        : info.reparto
+          ? MINIMO_MS.reparto
+          : info.carta
+            ? MINIMO_MS.carta
+            : MINIMO_MS.nada;
+    const limite = Date.now() + minimo + MAXIMO_VOZ_MS;
+    const revisar = () => {
+      if (vozOcupada() && Date.now() < limite) {
+        diferir(revisar, 120);
+        return;
+      }
+      set({ esperando: false });
+      programar();
+    };
+    diferir(revisar, minimo);
   }
 
   function ejecutar(accion: Accion): boolean {
@@ -151,28 +226,35 @@ export const useJuego = create<JuegoState>((set, get) => {
       return false;
     }
     set({ partida: r.partida, error: null });
-    const huboVerso = procesar(r.eventos);
-    programar(huboVerso);
+    presentar(procesar(r.eventos));
     return true;
   }
 
   /** Decide qué pasa después: repartir, o que juegue un bot. */
-  function programar(huboVerso = false) {
+  function programar() {
     clearTimeout(temporizador);
     const p = get().partida;
     if (!p || p.fase === 'terminada') return;
     if (p.fase === 'esperando_reparto') {
-      temporizador = setTimeout(() => ejecutar({ tipo: 'repartir' }), PAUSA_ENTRE_RONDAS_MS);
+      diferir(() => ejecutar({ tipo: 'repartir' }), PAUSA_ENTRE_RONDAS_MS);
       return;
     }
     for (const bot of BOTS) {
       const accion = decidirBot(p, bot, get().opciones.dificultad);
       if (accion) {
-        const pausa = (huboVerso ? PAUSA_VERSO_MS : PAUSA_BOT_MS) + Math.random() * 500;
-        temporizador = setTimeout(() => ejecutar(accion), pausa);
+        // Don Ramón "piensa" un ratito; mientras tanto no se muestran botones.
+        set({ esperando: true });
+        diferir(() => ejecutar(accion), PAUSA_BOT_MS + Math.random() * 400);
         return;
       }
     }
+  }
+
+  function cortar() {
+    clearTimeout(temporizador);
+    generacion++;
+    pendientesPausa = [];
+    callarVoz();
   }
 
   return {
@@ -182,9 +264,20 @@ export const useJuego = create<JuegoState>((set, get) => {
     burbujas: [],
     resumen: [],
     error: null,
+    esperando: false,
+    pausado: false,
+    pausar: (pausado) => {
+      if (pausado === get().pausado) return;
+      set({ pausado });
+      pausarVoz(pausado);
+      if (!pausado) {
+        const tareas = pendientesPausa;
+        pendientesPausa = [];
+        tareas.forEach((fn) => fn());
+      }
+    },
     iniciar: (opciones) => {
-      clearTimeout(temporizador);
-      callarVoz();
+      cortar();
       const esc = opciones.escenario;
       if (esc && validarEscenario(esc) !== null) {
         set({ error: validarEscenario(esc) });
@@ -196,7 +289,15 @@ export const useJuego = create<JuegoState>((set, get) => {
         // La mano es el de la derecha del que reparte.
         repartidor: esc ? (esc.mano === 'yo' ? 1 : 0) : Math.random() < 0.5 ? 0 : 1,
       });
-      set({ partida, opciones, burbujas: [], resumen: [], error: null });
+      set({
+        partida,
+        opciones,
+        burbujas: [],
+        resumen: [],
+        error: null,
+        esperando: false,
+        pausado: false,
+      });
       if (!esc) {
         ejecutar({ tipo: 'repartir' });
         return;
@@ -208,15 +309,24 @@ export const useJuego = create<JuegoState>((set, get) => {
         cartasDe([esc.muestra])[0]!,
       );
       set({ partida: r.partida });
-      procesar(r.eventos);
-      programar();
+      presentar(procesar(r.eventos));
     },
-    jugar: (accion) => ejecutar(accion),
+    jugar: (accion) => {
+      const { esperando, pausado } = get();
+      if (esperando || pausado) return false;
+      return ejecutar(accion);
+    },
     revancha: () => get().iniciar(get().opciones),
     salir: () => {
-      clearTimeout(temporizador);
-      callarVoz();
-      set({ partida: null, burbujas: [], resumen: [], error: null });
+      cortar();
+      set({
+        partida: null,
+        burbujas: [],
+        resumen: [],
+        error: null,
+        esperando: false,
+        pausado: false,
+      });
     },
   };
 });

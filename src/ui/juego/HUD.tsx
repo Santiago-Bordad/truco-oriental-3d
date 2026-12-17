@@ -73,13 +73,8 @@ function PanelPerros({
   );
 }
 
-export default function HUD({
-  onSalir,
-  onOpciones,
-}: {
-  onSalir: () => void;
-  onOpciones: () => void;
-}) {
+export default function HUD({ onMenu, onSalir }: { onMenu: () => void; onSalir: () => void }) {
+  const esperando = useJuego((s) => s.esperando);
   const opciones = useJuego((s) => s.opciones);
   const musica = useOpciones((s) => s.musica);
   const voz = useOpciones((s) => s.voz);
@@ -91,7 +86,11 @@ export default function HUD({
   const jugar = useJuego((s) => s.jugar);
   const revancha = useJuego((s) => s.revancha);
 
-  const validas = useMemo(() => (partida ? accionesValidas(partida, MI_ASIENTO) : []), [partida]);
+  // Mientras Don Ramón habla o piensa no se muestran botones.
+  const validas = useMemo(
+    () => (partida && !esperando ? accionesValidas(partida, MI_ASIENTO) : []),
+    [partida, esperando],
+  );
   if (!partida) return null;
   const r = partida.ronda;
   const pend = r && !r.terminada ? pendiente(r) : null;
@@ -104,7 +103,8 @@ export default function HUD({
   // Estado en palabras
   let estado = '';
   if (partida.fase === 'en_ronda' && r) {
-    if (pend?.equipo === 0) estado = '¿Qué contestás?';
+    if (esperando) estado = r.turno === MI_ASIENTO && !pend ? '' : `Juega ${NOMBRES[1]}…`;
+    else if (pend?.equipo === 0) estado = '¿Qué contestás?';
     else if (pend) estado = `Esperando a ${NOMBRES[1]}…`;
     else if (r.turno === MI_ASIENTO) estado = 'Te toca';
     else estado = `Juega ${NOMBRES[1]}…`;
@@ -135,7 +135,7 @@ export default function HUD({
   }
   const mazo = hay((a) => a.tipo === 'irse_al_mazo');
   const perros = hay((a) => a.tipo === 'echar_perros');
-  const debePerros = pend?.tipo === 'perros' && pend.equipo === 0;
+  const debePerros = !esperando && pend?.tipo === 'perros' && pend.equipo === 0;
   const enLey = !!r && calcularFlor(r.iniciales[MI_ASIENTO]!, r.muestra) !== null;
 
   const ganoRonda = r?.terminada ? r.ganador : null;
@@ -169,14 +169,11 @@ export default function HUD({
             <button
               type="button"
               className="boton-icono"
-              aria-label="Opciones"
-              title="Opciones"
-              onClick={onOpciones}
+              aria-label="Menú (Esc)"
+              title="Menú (Esc)"
+              onClick={onMenu}
             >
-              ⚙
-            </button>
-            <button type="button" className="boton-salir" onClick={onSalir}>
-              Salir
+              ☰
             </button>
           </div>
           {r && (

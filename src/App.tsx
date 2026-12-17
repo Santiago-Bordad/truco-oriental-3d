@@ -5,6 +5,7 @@ import HUD from './ui/juego/HUD';
 import Opciones from './ui/Opciones';
 import Creditos from './ui/Creditos';
 import ModoPrueba from './ui/ModoPrueba';
+import MenuPausa from './ui/juego/MenuPausa';
 import { useAppStore } from './store/useAppStore';
 import { useGraficos } from './store/useGraficos';
 import { useJuego } from './store/useJuego';
@@ -23,7 +24,26 @@ export default function App() {
   const calidad = useGraficos((s) => s.calidad);
   const iniciar = useJuego((s) => s.iniciar);
   const salir = useJuego((s) => s.salir);
+  const pausado = useJuego((s) => s.pausado);
+  const pausar = useJuego((s) => s.pausar);
   const [ventana, setVentana] = useState<Ventana>(null);
+
+  const salirDeLaPartida = () => {
+    setVentana(null);
+    salir();
+    irA('inicio');
+  };
+
+  // Esc: cierra la ventana abierta; si no hay, abre o cierra el menú de pausa.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (ventana) setVentana(null);
+      else if (pantalla === 'juego') pausar(!useJuego.getState().pausado);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [ventana, pantalla, pausar]);
 
   useEffect(() => {
     void cargarFrases();
@@ -49,15 +69,7 @@ export default function App() {
           {pantalla === 'juego' ? <EscenaJuego /> : <EscenaMenu />}
         </Suspense>
       </div>
-      {pantalla === 'juego' && (
-        <HUD
-          onOpciones={() => setVentana('opciones')}
-          onSalir={() => {
-            salir();
-            irA('inicio');
-          }}
-        />
-      )}
+      {pantalla === 'juego' && <HUD onMenu={() => pausar(true)} onSalir={salirDeLaPartida} />}
       {pantalla === 'inicio' && (
         <Portada
           onJugar={(opciones) => {
@@ -78,6 +90,16 @@ export default function App() {
           }}
         />
       )}
+      <AnimatePresence>
+        {pantalla === 'juego' && pausado && (
+          <MenuPausa
+            key="pausa"
+            onVolver={() => pausar(false)}
+            onOpciones={() => setVentana('opciones')}
+            onSalir={salirDeLaPartida}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {ventana === 'opciones' && <Opciones key="o" onCerrar={() => setVentana(null)} />}
         {ventana === 'creditos' && <Creditos key="c" onCerrar={() => setVentana(null)} />}
