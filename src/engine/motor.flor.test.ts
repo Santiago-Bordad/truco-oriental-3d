@@ -60,16 +60,6 @@ describe('flor obligatoria, cantada en el turno de cada uno', () => {
     const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
     expect(jugar(partida, mazo(0)).partida.puntos).toEqual([3, 1]);
   });
-
-  it('sin flor en la configuración, se juega el envido normal', () => {
-    const { partida } = rondaCon({
-      manos: [FLOR_38, SIN_FLOR],
-      muestra: '3o',
-      config: { conFlor: false },
-    });
-    const r = jugar(partida, envido(0), quiero(1));
-    expect(r.partida.puntos).toEqual([2, 0]); // 33 contra 29
-  });
 });
 
 describe('flor contra flor', () => {
@@ -239,13 +229,6 @@ describe('echar los perros', () => {
   it('si solo un equipo tiene flor, se cobra la flor', () => {
     const r = jugar(conPerros(['1e 4c 6e', FLOR_42]), responder(1, 'quiero', 'quiero'));
     expect(r.partida.puntos).toEqual([0, 3]);
-  });
-
-  it('sin flor en la configuración se echan solo la falta y el truco', () => {
-    const p = conPerros([FLOR_38, FLOR_42], { config: { conFlor: false } });
-    const r = jugar(p, responder(1, 'quiero', 'quiero'));
-    // 4 de la muestra (29) + 7 = 36 contra 33: gana el equipo 1 la falta (30)
-    expect(r.partida.ganador).toBe(1);
   });
 
   it('mientras se contesta, la vista no revela quién tiene flor', () => {

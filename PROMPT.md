@@ -106,6 +106,8 @@ De mayor a menor:
 
 ### 3.6 Flor
 
+**El truco uruguayo se juega siempre con flor.** No existe la opción de jugar sin ella: ni al crear partida, ni en las salas, ni en la configuración.
+
 - La flor **se canta obligatoriamente** si se tiene. Hay flor con:
     - 3 cartas del mismo palo;
     - al menos 2 piezas;
@@ -145,7 +147,7 @@ De mayor a menor:
     - y además, si quiere o no el truco.
 - Después, el equipo que echó los perros ve sus cartas: si alguien tiene flor, vale la contra flor; si no, vale la falta envido. Después se juega el truco.
 - Se puede aceptar todo, pasar todo o mezclar (ej.: pasar la falta y querer el truco).
-- **"En ley"** = con flor. **"A punto"** = sin flor. Ej.: "En ley se pasa y se quiere" = tengo flor, no acepto la contra flor, pero quiero el truco.
+- **"En ley"** = tengo flor. **"A punto"** = no tengo flor. Ej.: "En ley se pasa y se quiere" = tengo flor, no acepto la contra flor, pero quiero el truco.
 - En la interfaz, cuando te echan los perros, aparece un panel con las tres respuestas juntas.
 
 ### 3.9 Jugadores
@@ -169,7 +171,7 @@ Estas aclaraciones completan y desambiguan las reglas de arriba. También deben 
 6. **Varias flores:** **3 puntos por cada flor**, aunque sean del mismo equipo.
 7. **Regla del 12:** cuando el 12 toma el valor de una pieza, **cuenta como pieza para todo**: vale lo mismo en jerarquía, arma flor y suma igual en envido y flor.
 8. **El envido está primero:** si te cantan truco en la primera mano antes de que hayas jugado tu carta, podés contestar con envido (o flor); el envido se resuelve primero y después se vuelve a la respuesta del truco.
-9. **Echar los perros:** sin restricciones por defecto. Hay una opción de configuración para limitarlo. En partidas **sin flor** se echan solo la falta envido y el truco.
+9. **Echar los perros:** sin restricciones por defecto. Hay una opción de configuración para limitarlo.
 10. **Respuestas en equipo:** cualquier jugador del equipo puede responder a un canto (quiero / no quiero / reviro); vale la **primera respuesta** que llega.
 11. **Música:** por ahora se genera por código (síntesis con Web Audio), pero el sistema de audio queda preparado para reemplazarla después por pistas CC0 en archivos (por ejemplo `/public/audio/musica/*.mp3`) sin tocar la lógica.
 
@@ -187,6 +189,7 @@ Completan los huecos del reglamento. Todos tienen tests.
 8. **Echar los perros:** si hay flor en un solo equipo, se cobra esa flor y se ignora la falta. La opción `limitarEcharPerros` deja echarlos solo al equipo que va perdiendo. No se echan antes de la primera ronda ni en el pico a pico.
 9. **Pico a pico:** la primera ronda es 3v3 y después se alterna. El rango por defecto es mientras el que va ganando esté en malas. En los duelos 1v1 no se rota el repartidor; se rota una vez al terminar los tres.
 10. **Me voy al mazo:** en tu turno, o cuando tu equipo tiene que contestar un truco (equivale a no quererlo). Con un envido o una flor pendientes, primero hay que contestar.
+11. **Siempre con flor:** la flor es parte del reglamento y el motor no tiene ninguna opción para desactivarla.
 
 ## 4. Modos de juego
 
@@ -205,12 +208,12 @@ Al crear una partida contra bots, pública o privada, aparece una pantalla de **
 - **A cuántos puntos se juega:** 15, 18, 24, 30 (por defecto) o 40, más un valor **personalizado** (entre 6 y 60). Las "malas" y las "buenas" se calculan solas: la mitad del total.
 - **Modo:** 1v1, 2v2 o 3v3.
 - **Tiempo por turno:** 15 / 25 / 40 segundos o sin límite (sin límite solo en privadas y contra bots).
-- **Reglas opcionales:** con o sin flor, pica-pica sí/no (y en qué rango de puntos), señas permitidas sí/no, falta envido según malas/buenas o al total.
+- **Reglas opcionales:** pica-pica sí/no (y en qué rango de puntos), señas permitidas sí/no, falta envido según malas/buenas o al total.
 - **Bots de relleno:** sí/no y su dificultad.
 - **Sala privada:** contraseña opcional y si se permiten espectadores.
 - **Revancha:** al terminar, botón para jugar otra con la misma configuración.
 
-Reglas para las partidas **ranked**: siempre usan la configuración estándar (30 puntos, con flor, 25 segundos), que no se puede cambiar, para que el ELO sea justo. La sala muestra su configuración en la lista de partidas públicas y en el lobby antes de entrar.
+Reglas para las partidas **ranked**: siempre usan la configuración estándar (30 puntos y 25 segundos), que no se puede cambiar, para que el ELO sea justo. La sala muestra su configuración en la lista de partidas públicas y en el lobby antes de entrar.
 
 **Contador de tantos en la mesa:** se muestra con **porotos o fósforos** al estilo tradicional (cuadraditos de 5 palitos, con la diagonal), dividido en malas y buenas, más el número al costado. Cada punto que entra tiene una animación y un sonido. Se puede elegir en Opciones entre fósforos, porotos o solo números.
 

@@ -12,7 +12,6 @@ export interface ReglasConfig {
   modo: Modo;
   /** Segundos por acción; null = sin límite (solo privadas y contra bots). */
   tiempoPorTurno: 15 | 25 | 40 | null;
-  conFlor: boolean;
   /** Pico a pico en 3v3: se alternan rondas 3v3 y rondas 1v1 contra el de enfrente. */
   picaPica: boolean;
   /** Hasta qué puntaje (del que va ganando) se juega pico a pico. null = mientras se está en malas. */
@@ -38,7 +37,6 @@ export const REGLAS_POR_DEFECTO: Readonly<ReglasConfig> = Object.freeze({
   puntosTotales: 30,
   modo: '1v1',
   tiempoPorTurno: 25,
-  conFlor: true,
   picaPica: false,
   picaPicaHasta: null,
   senasPermitidas: true,
@@ -49,7 +47,7 @@ export const REGLAS_POR_DEFECTO: Readonly<ReglasConfig> = Object.freeze({
   bonusMargenElo: false,
 });
 
-/** Las ranked siempre usan esta configuración (30 puntos, con flor, 25 s). */
+/** Las ranked siempre usan esta configuración (30 puntos, 25 s). */
 export const REGLAS_RANKED: Readonly<ReglasConfig> = REGLAS_POR_DEFECTO;
 
 /** Puntos que dura la etapa de malas (la mitad del total, redondeando hacia arriba). */

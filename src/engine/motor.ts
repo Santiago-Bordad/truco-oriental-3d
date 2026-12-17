@@ -200,9 +200,8 @@ function iniciarRonda(
   muestra: Carta,
   eventos: Evento[],
 ) {
-  const conFlor = p.config.conFlor
-    ? participantes.filter((j) => calcularFlor(manos[j]!, muestra) !== null)
-    : [];
+  // Siempre se juega con flor.
+  const florEnMano = participantes.filter((j) => calcularFlor(manos[j]!, muestra) !== null);
 
   const r: Ronda = {
     participantes,
@@ -214,7 +213,7 @@ function iniciarRonda(
     envido: { estado: 'disponible', cantos: [] },
     flor: {
       estado: 'abierta',
-      jugadores: conFlor,
+      jugadores: florEnMano,
       cantadas: [],
       cobradas: [],
       ultimoCanto: null,

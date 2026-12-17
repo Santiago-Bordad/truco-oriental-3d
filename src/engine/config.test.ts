@@ -4,15 +4,15 @@ import { crearConfig, puntosDeMalas, REGLAS_POR_DEFECTO, REGLAS_RANKED } from '.
 describe('configuración por defecto', () => {
   it('usa los valores del reglamento', () => {
     expect(REGLAS_POR_DEFECTO.puntosTotales).toBe(30);
-    expect(REGLAS_POR_DEFECTO.conFlor).toBe(true);
+    expect(REGLAS_POR_DEFECTO).not.toHaveProperty('conFlor');
     expect(REGLAS_POR_DEFECTO.tiempoPorTurno).toBe(25);
     expect(REGLAS_POR_DEFECTO.faltaEnvidoPorMalasBuenas).toBe(false);
     expect(REGLAS_POR_DEFECTO.limitarEcharPerros).toBe(false);
     expect(REGLAS_POR_DEFECTO.florSinPiezaSuma20).toBe(true);
   });
 
-  it('ranked es 30 puntos, con flor y 25 segundos', () => {
-    expect(REGLAS_RANKED).toMatchObject({ puntosTotales: 30, conFlor: true, tiempoPorTurno: 25 });
+  it('ranked es 30 puntos y 25 segundos', () => {
+    expect(REGLAS_RANKED).toMatchObject({ puntosTotales: 30, tiempoPorTurno: 25 });
   });
 
   it('malas y buenas son la mitad del total', () => {
