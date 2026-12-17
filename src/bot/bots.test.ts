@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { aplicar, crearPartida, type Accion, type Partida } from '../engine';
+import { crearRng } from '../engine/rng';
+import { rondaCon } from '../engine/testUtils';
+import { decidirBasico } from './basico';
+import { decidirDificil } from './dificil';
+import { decidirFacil } from './facil';
+import type { Dificultad } from './index';
+
+const BOTS = { facil: decidirFacil, medio: decidirBasico, dificil: decidirDificil };
+
+/**
+ * Juega una partida completa con bots. Cada asiento usa la dificultad de su equipo.
+ * Usa las funciones de cada bot directo (sin la red de seguridad), así una jugada
+ * inválida hace fallar el test.
+ */
+function partidaEntreBots(
+  semilla: number,
+  dif: [Dificultad, Dificultad],
+  modo: '1v1' | '2v2' | '3v3' = '1v1',
+  puntosTotales = 30,
+): Partida {
+  const azar = crearRng(semilla * 7 + 3);
+  let p = crearPartida({ semilla, config: { modo, picaPica: modo === '3v3', puntosTotales } });
+  for (let pasos = 0; pasos < 6000 && p.fase !== 'terminada'; pasos++) {
+    if (p.fase === 'esperando_reparto') {
+      p = ok(aplicar(p, { tipo: 'repartir' }));
+      continue;
+    }
+    let accion: Accion | null = null;
+    for (let j = 0; j < p.jugadores && !accion; j++) accion = BOTS[dif[j % 2]!](p, j, azar);
+    if (!accion) throw new Error('Nadie puede jugar: partida trabada');
+    p = ok(aplicar(p, accion));
+  }
+  return p;
+}
+
+function ok(r: ReturnType<typeof aplicar>): Partida {
+  if (!r.ok) throw new Error(`El bot hizo una jugada inválida: ${r.error}`);
+  return r.partida;
+}
+
+describe('bots', { timeout: 180_000 }, () => {
+  for (const dif of ['facil', 'medio', 'dificil'] as const) {
+    it(`${dif}: 25 partidas 1v1 completas sin trabarse ni hacer jugadas inválidas`, () => {
+      for (let s = 1; s <= 25; s++) {
+        expect(partidaEntreBots(s, [dif, dif]).fase).toBe('terminada');
+      }
+    });
+  }
+
+  it('también en 2v2 y 3v3 con pico a pico, mezclando dificultades', () => {
+    for (let s = 1; s <= 6; s++) {
+      expect(partidaEntreBots(s, ['dificil', 'facil'], '2v2').fase).toBe('terminada');
+      expect(partidaEntreBots(s, ['medio', 'dificil'], '3v3').fase).toBe('terminada');
+    }
+  });
+
+  it('el Difícil le gana claramente al Fácil', () => {
+    let gana = 0;
+    const n = 40;
+    for (let s = 1; s <= n; s++) {
+      // Alterna asientos para que no influya quién reparte primero.
+      const dificilEn = s % 2;
+      const dif: [Dificultad, Dificultad] =
+        dificilEn === 0 ? ['dificil', 'facil'] : ['facil', 'dificil'];
+      if (partidaEntreBots(100 + s, dif, '1v1', 15).ganador === dificilEn) gana++;
+    }
+    expect(gana / n).toBeGreaterThan(0.65);
+  });
+
+  it('el Difícil a veces miente: canta truco con malas cartas', () => {
+    // Mano malísima (4, 5 y 6 sin piezas ni matas), siendo mano.
+    const { partida } = rondaCon({ manos: ['4c 5b 6e', '1e 7e 3o'], muestra: '10o' });
+    let farol = 0;
+    const n = 400;
+    for (let s = 1; s <= n; s++) {
+      if (decidirDificil(partida, 0, crearRng(s))?.tipo === 'cantar_truco') farol++;
+    }
+    expect(farol).toBeGreaterThan(0);
+    expect(farol / n).toBeLessThan(0.3);
+  });
+
+  it('el Difícil quiere el truco si no quererlo le hace perder el partido', () => {
+    // El rival (asiento 0) está a 29 de 30 y canta truco; el bot tiene malas cartas.
+    const { partida } = rondaCon({
+      manos: ['1e 7e 3o', '4c 5b 6e'],
+      muestra: '10o',
+      puntos: [29, 10],
+    });
+    const t = aplicar(partida, { tipo: 'cantar_truco', jugador: 0 });
+    if (!t.ok) throw new Error(t.error);
+    const resp = decidirDificil(t.partida, 1, crearRng(1));
+    expect(resp).toMatchObject({ tipo: 'responder', respuesta: 'quiero' });
+  });
+
+  it('el Difícil no quiere el truco con malas cartas si no está en juego el partido', () => {
+    const { partida } = rondaCon({ manos: ['1e 7e 3o', '4c 5b 6e'], muestra: '10o' });
+    const t = aplicar(partida, { tipo: 'cantar_truco', jugador: 0 });
+    if (!t.ok) throw new Error(t.error);
+    let quiere = 0;
+    for (let s = 1; s <= 50; s++) {
+      const a = decidirDificil(t.partida, 1, crearRng(s));
+      if (a?.tipo === 'responder' && a.respuesta === 'quiero') quiere++;
+    }
+    expect(quiere).toBeLessThan(10);
+  });
+});
