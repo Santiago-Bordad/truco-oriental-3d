@@ -101,7 +101,8 @@ export default function Carta3D({
   });
 
   const frente = carta ? texturaCara(carta) : texturaDorso();
-  const tinte = apagada ? '#8a8a8a' : '#ffffff';
+  // Las caras no usan la luz de la escena: se ven con sus colores reales, sin brillos ni sombras.
+  const tinte = apagada ? '#9c9c9c' : '#ffffff';
 
   return (
     <group
@@ -135,11 +136,16 @@ export default function Carta3D({
     >
       <mesh castShadow>
         <planeGeometry args={[ANCHO, ALTO]} />
-        <meshStandardMaterial map={frente} color={tinte} roughness={0.55} alphaTest={0.5} />
+        <meshBasicMaterial map={frente} color={tinte} alphaTest={0.5} toneMapped={false} />
       </mesh>
       <mesh rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[ANCHO, ALTO]} />
-        <meshStandardMaterial map={texturaDorso()} roughness={0.55} alphaTest={0.5} />
+        <meshBasicMaterial
+          map={texturaDorso()}
+          color={apagada ? '#9c9c9c' : '#f2f2f2'}
+          alphaTest={0.5}
+          toneMapped={false}
+        />
       </mesh>
       {destacada && (
         <mesh ref={brillo} position={[0, 0, -0.002]} scale={[1.12, 1.08, 1]}>

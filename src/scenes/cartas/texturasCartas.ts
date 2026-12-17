@@ -403,6 +403,30 @@ export function dibujarCara(ctx: CanvasRenderingContext2D, c: Carta) {
 }
 
 const cache = new Map<string, THREE.Texture>();
+let anisotropia = 8;
+
+/** Filtrado nítido: mipmaps + el máximo anisotrópico que dé la placa de video. */
+function afinar(tex: THREE.Texture) {
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = anisotropia;
+}
+
+/** Se llama con el renderer listo: sube el anisotrópico al máximo disponible. */
+export function fijarAnisotropia(max: number) {
+  if (max === anisotropia) return;
+  anisotropia = max;
+  for (const t of cache.values()) {
+    t.anisotropy = max;
+    t.needsUpdate = true;
+  }
+  if (dorso) {
+    dorso.anisotropy = max;
+    dorso.needsUpdate = true;
+  }
+}
 const oyentes = new Set<() => void>();
 
 /** Avisa cuando una textura cambió (para redibujar en modo "a demanda"). */
@@ -418,8 +442,7 @@ export function texturaCara(c: Carta): THREE.Texture {
     const { canvas, ctx } = lienzoCarta();
     dibujarCara(ctx, c); // respaldo mientras carga la imagen (o si no carga)
     const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    afinar(tex);
     cache.set(id, tex);
     t = tex;
 
@@ -447,6 +470,7 @@ let dorso: THREE.Texture | null = null;
 export function texturaDorso(): THREE.Texture {
   if (!dorso) {
     dorso = crearDorsoClasico();
+    afinar(dorso);
   }
   return dorso;
 }
