@@ -1,14 +1,21 @@
 import * as THREE from 'three';
-import { idCarta, type Carta, type Palo } from '../../engine/cartas';
+import { idCarta, mazoCompleto, type Carta, type Palo } from '../../engine/cartas';
 import { crearDorsoClasico } from '../cardTextures';
+import { urlCarta } from '../../game/imagenes';
 
 /**
- * Caras de la baraja española dibujadas por código (diseño propio).
- * Marco con "cortes" según el palo: oros sin corte, copas 1, espadas 2, bastos 3.
+ * Caras de las cartas.
+ * Se usan las imágenes de la baraja española de Heraclio Fournier (1878, dominio público,
+ * ver public/cards/fuentes.json). Mientras cargan, o si alguna falla, se muestra una cara
+ * dibujada por código (diseño propio; marco con "cortes" según el palo: oros sin corte,
+ * copas 1, espadas 2, bastos 3).
  */
 
+/** Proporción de las imágenes de la baraja (600 × 948). */
+export const PROPORCION_CARTA = 948 / 600;
+
 const W = 256;
-const H = 384;
+const H = Math.round(W * PROPORCION_CARTA);
 
 export const COLOR_PALO: Record<Palo, string> = {
   oro: '#b8860b',
@@ -396,19 +403,44 @@ export function dibujarCara(ctx: CanvasRenderingContext2D, c: Carta) {
 }
 
 const cache = new Map<string, THREE.Texture>();
+const oyentes = new Set<() => void>();
+
+/** Avisa cuando una textura cambió (para redibujar en modo "a demanda"). */
+export function alActualizarTexturas(fn: () => void): () => void {
+  oyentes.add(fn);
+  return () => oyentes.delete(fn);
+}
 
 export function texturaCara(c: Carta): THREE.Texture {
   const id = idCarta(c);
   let t = cache.get(id);
   if (!t) {
     const { canvas, ctx } = lienzoCarta();
-    dibujarCara(ctx, c);
-    t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    cache.set(id, t);
+    dibujarCara(ctx, c); // respaldo mientras carga la imagen (o si no carga)
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    cache.set(id, tex);
+    t = tex;
+
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext('2d')!.drawImage(img, 0, 0);
+      tex.needsUpdate = true;
+      oyentes.forEach((fn) => fn());
+    };
+    img.onerror = () => console.warn(`No cargó la imagen de la carta ${id}: queda la dibujada.`);
+    img.src = urlCarta(id);
   }
   return t;
+}
+
+/** Empieza a bajar las 40 imágenes (al arrancar una partida). */
+export function precargarCartas() {
+  for (const c of mazoCompleto()) texturaCara(c);
 }
 
 let dorso: THREE.Texture | null = null;
