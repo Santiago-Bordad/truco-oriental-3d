@@ -55,10 +55,45 @@ export function decir(texto: string, interrumpir = false) {
   u.volume = volumenVoz;
   u.rate = velocidadVoz;
   u.pitch = 0.95;
+  // Cuánto debería tardar como máximo (por si el navegador no avisa que terminó).
+  const limite = Date.now() + 2500 + (texto.length * 110) / Math.max(0.5, velocidadVoz);
+  enCurso.set(u, limite);
+  const fin = () => enCurso.delete(u);
+  u.onend = fin;
+  u.onerror = fin;
   s.speak(u);
 }
 
+/** Frases que mandamos a decir y todavía no terminaron (con su hora límite). */
+const enCurso = new Map<SpeechSynthesisUtterance, number>();
+let pausadaDesde: number | null = null;
+
+/** true mientras la voz está hablando o tiene frases en cola. */
+export function vozOcupada(): boolean {
+  // No se usa speechSynthesis.speaking: en Chrome queda trabado en true después de pausar.
+  const ahora = Date.now();
+  for (const [u, limite] of enCurso) if (ahora > limite) enCurso.delete(u);
+  return enCurso.size > 0;
+}
+
+export function pausarVoz(pausar: boolean) {
+  const s = sintesis();
+  if (!s || enCurso.size === 0) return;
+  if (pausar) {
+    pausadaDesde = Date.now();
+    s.pause();
+  } else {
+    // El tiempo en pausa no cuenta para el límite de cada frase.
+    const pausa = pausadaDesde ? Date.now() - pausadaDesde : 0;
+    pausadaDesde = null;
+    for (const [u, limite] of enCurso) enCurso.set(u, limite + pausa);
+    s.resume();
+  }
+}
+
 export function callarVoz() {
+  enCurso.clear();
+  pausadaDesde = null;
   sintesis()?.cancel();
 }
 

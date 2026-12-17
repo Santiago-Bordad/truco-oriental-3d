@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { useOpciones } from '../store/useOpciones';
+import { useOpciones, VELOCIDAD_VOZ_MAX } from '../store/useOpciones';
+import ControlesVolumen, { Deslizador, Interruptor } from './ControlesVolumen';
 import { useGraficos, type Calidad } from '../store/useGraficos';
 import { alCargarVoces, decir, hayVoz, vocesEnEspanol } from '../audio/voz';
 
@@ -9,61 +10,6 @@ const CALIDADES: { id: Calidad; nombre: string }[] = [
   { id: 'media', nombre: 'Media' },
   { id: 'alta', nombre: 'Alta' },
 ];
-
-function Interruptor({
-  activo,
-  onCambiar,
-  etiqueta,
-}: {
-  activo: boolean;
-  onCambiar: (v: boolean) => void;
-  etiqueta: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={activo}
-      aria-label={etiqueta}
-      className={activo ? 'interruptor prendido' : 'interruptor'}
-      onClick={() => onCambiar(!activo)}
-    >
-      <span />
-    </button>
-  );
-}
-
-function Deslizador({
-  valor,
-  onCambiar,
-  etiqueta,
-  min = 0,
-  max = 1,
-  paso = 0.05,
-  deshabilitado = false,
-}: {
-  valor: number;
-  onCambiar: (v: number) => void;
-  etiqueta: string;
-  min?: number;
-  max?: number;
-  paso?: number;
-  deshabilitado?: boolean;
-}) {
-  return (
-    <input
-      type="range"
-      className="deslizador"
-      aria-label={etiqueta}
-      min={min}
-      max={max}
-      step={paso}
-      value={valor}
-      disabled={deshabilitado}
-      onChange={(e) => onCambiar(Number(e.target.value))}
-    />
-  );
-}
 
 /** Ventana de Opciones: sonido, voz, gráficos y modo de prueba. Sirve en el menú y en la mesa. */
 export default function Opciones({ onCerrar }: { onCerrar: () => void }) {
@@ -97,38 +43,16 @@ export default function Opciones({ onCerrar }: { onCerrar: () => void }) {
 
         <section className="seccion-opciones">
           <h3>Sonido</h3>
-          <div className="fila-opcion">
-            <span>Música (milonga)</span>
-            <Deslizador
-              etiqueta="Volumen de la música"
-              valor={o.volumenMusica}
-              deshabilitado={!o.musica}
-              onCambiar={(v) => o.cambiar({ volumenMusica: v })}
-            />
-            <Interruptor
-              etiqueta="Música"
-              activo={o.musica}
-              onCambiar={(v) => o.cambiar({ musica: v })}
-            />
-          </div>
-          <div className="fila-opcion">
-            <span>Voz de los cantos</span>
-            <Deslizador
-              etiqueta="Volumen de la voz"
-              valor={o.volumenVoz}
-              deshabilitado={!o.voz}
-              onCambiar={(v) => o.cambiar({ volumenVoz: v })}
-            />
-            <Interruptor etiqueta="Voz" activo={o.voz} onCambiar={(v) => o.cambiar({ voz: v })} />
-          </div>
+          <ControlesVolumen />
           {hayVoz() ? (
             <>
               <div className="fila-opcion">
                 <span>Velocidad de la voz</span>
                 <Deslizador
                   etiqueta="Velocidad de la voz"
-                  min={0.7}
-                  max={1.3}
+                  min={0.5}
+                  max={VELOCIDAD_VOZ_MAX}
+                  paso={0.05}
                   valor={o.velocidadVoz}
                   deshabilitado={!o.voz}
                   onCambiar={(v) => o.cambiar({ velocidadVoz: v })}

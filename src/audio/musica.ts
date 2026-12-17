@@ -42,6 +42,8 @@ const PROGRESION = [
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let salida: GainNode | null = null;
+let fuentePista: MediaElementAudioSourceNode | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
 let proximo = 0;
 let paso = 0;
@@ -163,30 +165,51 @@ async function cargarLista(): Promise<string[]> {
   }
 }
 
+/** Contexto de audio con un limitador a la salida (la ganancia puede pasar el 100 %). */
+function contexto(): AudioContext {
+  if (!ctx) {
+    ctx = new AudioContext();
+    const limitador = ctx.createDynamicsCompressor();
+    limitador.threshold.value = -3;
+    limitador.knee.value = 0;
+    limitador.ratio.value = 20;
+    limitador.attack.value = 0.003;
+    limitador.release.value = 0.15;
+    limitador.connect(ctx.destination);
+    salida = ctx.createGain();
+    salida.gain.value = volumen();
+    salida.connect(limitador);
+    master = ctx.createGain();
+    master.gain.value = 0.6;
+    const reverb = crearReverb(ctx);
+    const mojado = ctx.createGain();
+    mojado.gain.value = 0.25;
+    master.connect(salida);
+    master.connect(reverb).connect(mojado).connect(salida);
+  }
+  void ctx.resume();
+  return ctx;
+}
+
 function siguientePista() {
   if (!pistas || pistas.length === 0) return;
-  audioPista ??= new Audio();
+  const c = contexto();
+  if (!audioPista) {
+    audioPista = new Audio();
+    audioPista.onended = siguientePista;
+    // La pista pasa por la ganancia de Web Audio: así el volumen puede subir hasta 200 %.
+    fuentePista = c.createMediaElementSource(audioPista);
+    fuentePista.connect(salida!);
+  }
   audioPista.src = `${import.meta.env.BASE_URL}audio/musica/${pistas[indicePista % pistas.length]}`;
   indicePista++;
-  audioPista.volume = volumen();
-  audioPista.onended = siguientePista;
   void audioPista.play().catch(() => {});
 }
 
 function arrancarSintesis() {
-  if (!ctx) {
-    ctx = new AudioContext();
-    master = ctx.createGain();
-    master.gain.value = volumen() * 0.6;
-    const reverb = crearReverb(ctx);
-    const mojado = ctx.createGain();
-    mojado.gain.value = 0.25;
-    master.connect(ctx.destination);
-    master.connect(reverb).connect(mojado).connect(ctx.destination);
-  }
-  void ctx.resume();
+  contexto();
   if (!timer) {
-    proximo = ctx.currentTime + 0.1;
+    proximo = ctx!.currentTime + 0.1;
     timer = setInterval(programador, 80);
   }
 }
@@ -194,26 +217,21 @@ function arrancarSintesis() {
 function detenerSintesis() {
   clearInterval(timer);
   timer = undefined;
-  void ctx?.suspend();
 }
 
 async function aplicar() {
   const v = volumen();
   if (pistas === null) pistas = await cargarLista();
+  if (ctx && salida) salida.gain.setTargetAtTime(v, ctx.currentTime, 0.1);
   if (pistas.length > 0) {
     if (v > 0) {
       if (!audioPista) siguientePista();
-      else {
-        audioPista.volume = v;
-        void audioPista.play().catch(() => {});
-      }
+      else void audioPista.play().catch(() => {});
     } else audioPista?.pause();
     return;
   }
-  if (v > 0) {
-    arrancarSintesis();
-    if (master && ctx) master.gain.setTargetAtTime(v * 0.6, ctx.currentTime, 0.1);
-  } else detenerSintesis();
+  if (v > 0) arrancarSintesis();
+  else detenerSintesis();
 }
 
 /** Prepara la música: suena desde el primer toque y sigue los cambios de Opciones. */
