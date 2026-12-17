@@ -54,7 +54,12 @@ export function accionesValidas(partida: Partida, jugador: number): Accion[] {
     for (const canto of ['envido', 'real_envido', 'falta_envido'] as const) {
       candidatas.push({ tipo: 'cantar_envido', jugador, canto });
     }
-    for (const canto of ['la_mia_es_flor', 'con_flor_envido', 'contra_flor_al_resto'] as const) {
+    for (const canto of [
+      'flor',
+      'la_mia_es_flor',
+      'con_flor_envido',
+      'contra_flor_al_resto',
+    ] as const) {
       candidatas.push({ tipo: 'cantar_flor', jugador, canto });
     }
     candidatas.push({ tipo: 'cantar_truco', jugador });

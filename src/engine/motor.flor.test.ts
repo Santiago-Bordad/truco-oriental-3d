@@ -4,45 +4,120 @@ import { aplicar, crearPartida, iniciarRondaConCartas, pendiente } from './motor
 import { envido, flor, jugar, mazo, noQuiero, quiero, rondaCon, tira, truco } from './testUtils';
 import type { Accion } from './tipos';
 import type { ReglasConfig } from './config';
-import { vistaJugador } from './vista';
+import { accionesValidas, vistaJugador } from './vista';
 
 // Muestra 3 de oros.
 const FLOR_38 = '7c 6c 5c'; // flor sin piezas: 7 + 6 + 5 + 20
 const FLOR_42 = '4o 7b 6b'; // 1 pieza y dos bastos: 29 + 7 + 6
 const SIN_FLOR = '5b 4b 3e'; // envido 29
 
-describe('flor obligatoria, cantada en el turno de cada uno', () => {
-  it('la mano con flor la canta sola en su turno; se cobra al terminar la primera mano', () => {
+const cantos = (eventos: { tipo: string; canto?: string }[]) =>
+  eventos.filter((e) => e.tipo === 'canto').map((e) => e.canto);
+
+describe('la flor la canta cada uno (botón "Flor")', () => {
+  it('no se canta sola: aparece como acción posible y el jugador decide', () => {
     const { partida, eventos } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
-    expect(eventos).toContainEqual({ tipo: 'canto', jugador: 0, canto: 'flor' });
-    expect(partida.ronda!.envido.estado).toBe('anulado');
-    expect(aplicar(partida, envido(0)).ok).toBe(false);
-    expect(partida.puntos).toEqual([0, 0]);
-    const r = jugar(partida, tira(0, '7c'), tira(1, '3e'));
-    expect(r.partida.puntos).toEqual([3, 0]);
+    expect(cantos(eventos)).toEqual([]);
+    expect(accionesValidas(partida, 0)).toContainEqual(flor(0));
+    expect(accionesValidas(partida, 1)).not.toContainEqual(flor(1));
   });
 
-  it('el rival no se entera antes de tiempo: se canta recién en el turno del que la tiene', () => {
-    const { partida, eventos } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
-    expect(eventos.some((e) => e.tipo === 'canto')).toBe(false);
-    expect(vistaJugador(partida, 0).ronda!.flor.cantadas).toEqual([]);
-    expect(vistaJugador(partida, 0).ronda!.flor).not.toHaveProperty('jugadores');
-    const r = jugar(partida, tira(0, '1e'));
-    expect(r.eventos).toContainEqual({ tipo: 'canto', jugador: 1, canto: 'flor' });
-    expect(vistaJugador(r.partida, 0).ronda!.flor.cantadas).toEqual([1]);
-    expect(jugar(r.partida, tira(1, '7b')).partida.puntos).toEqual([0, 3]);
+  it('cantada en tu turno anula el envido y se cobra al terminar la primera mano', () => {
+    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
+    const r = jugar(partida, flor(0));
+    expect(cantos(r.eventos)).toEqual(['flor']);
+    expect(r.partida.ronda!.envido.estado).toBe('anulado');
+    expect(aplicar(r.partida, envido(1)).ok).toBe(false);
+    expect(aplicar(r.partida, flor(0)).ok).toBe(false); // no se canta dos veces
+    expect(jugar(r.partida, tira(0, '7c'), tira(1, '3e')).partida.puntos).toEqual([3, 0]);
   });
 
-  it('al envido se le contesta con flor y el envido no se juega', () => {
+  it('sin flor no se puede cantar, ni fuera de tu turno si no hay nada que contestar', () => {
     const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
-    const r = jugar(partida, envido(0));
-    expect(r.eventos.map((e) => (e.tipo === 'canto' ? e.canto : e.tipo))).toEqual([
-      'envido',
-      'flor',
-    ]);
+    expect(aplicar(partida, flor(0)).ok).toBe(false);
+    expect(aplicar(partida, flor(1)).ok).toBe(false);
+  });
+
+  it('el rival no se entera antes de tiempo: se sabe recién cuando la canta', () => {
+    const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
+    const r = jugar(partida, tira(0, '1e'));
+    expect(vistaJugador(r.partida, 0).ronda!.flor.cantadas).toEqual([]);
+    expect(vistaJugador(r.partida, 0).ronda!.flor).not.toHaveProperty('jugadores');
+    expect(vistaJugador(r.partida, 0).ronda!.flor).not.toHaveProperty('negadas');
+    const r2 = jugar(r.partida, flor(1));
+    expect(vistaJugador(r2.partida, 0).ronda!.flor.cantadas).toEqual([1]);
+    expect(jugar(r2.partida, tira(1, '7b')).partida.puntos).toEqual([0, 3]);
+  });
+
+  it('si tirás la primera carta sin cantarla, la perdés y el rival se cobra 3 al final', () => {
+    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
+    const r = jugar(partida, tira(0, '7c'));
+    expect(aplicar(r.partida, flor(0)).ok).toBe(false);
+    const fin = jugar(r.partida, tira(1, '3e'), mazo(1));
+    expect(fin.eventos).toContainEqual({ tipo: 'flor_negada', jugador: 0, valor: 38 });
+    expect(fin.eventos).toContainEqual({
+      tipo: 'puntos',
+      equipo: 1,
+      puntos: 3,
+      motivo: 'flor_negada',
+    });
+    expect(fin.partida.puntos).toEqual([1, 3]); // 1 del mazo, 3 de la flor negada
+  });
+
+  it('con la opción apagada, la flor callada solo se pierde (sin castigo)', () => {
+    const config: Partial<ReglasConfig> = { penalizarFlorNegada: false };
+    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o', config });
+    const fin = jugar(partida, tira(0, '7c'), tira(1, '3e'), mazo(1));
+    expect(fin.eventos.some((e) => e.tipo === 'flor_negada')).toBe(true);
+    expect(fin.partida.puntos).toEqual([1, 0]);
+  });
+
+  it('cantar envido teniendo flor: se juega el envido con tu tanto y la flor queda negada', () => {
+    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
+    const r = jugar(partida, envido(0), quiero(1)); // 33 contra 29
+    expect(r.eventos).toContainEqual({ tipo: 'tanto', jugador: 0, tipoTanto: 'envido', valor: 33 });
+    expect(r.partida.puntos).toEqual([2, 0]);
+    expect(aplicar(r.partida, flor(0)).ok).toBe(false);
+    const fin = jugar(r.partida, tira(0, '7c'), tira(1, '3e'), mazo(1));
+    expect(fin.partida.puntos).toEqual([3, 3]); // 2 envido + 1 mazo; 3 por la flor negada
+  });
+
+  it('al envido del rival se le contesta con flor: el envido no se juega', () => {
+    const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
+    const r = jugar(partida, envido(0), flor(1));
+    expect(cantos(r.eventos)).toEqual(['envido', 'flor']);
     expect(r.partida.ronda!.envido.estado).toBe('anulado');
     expect(pendiente(r.partida.ronda!)).toBeNull();
     expect(jugar(r.partida, tira(0, '1e'), tira(1, '7b')).partida.puntos).toEqual([0, 3]);
+  });
+
+  it('si contestás el envido sin cantar la flor, la callaste: el rival se la cobra al final', () => {
+    const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
+    const r = jugar(partida, envido(0), noQuiero(1));
+    expect(r.partida.puntos).toEqual([1, 0]);
+    expect(aplicar(r.partida, flor(1)).ok).toBe(false);
+    expect(jugar(r.partida, mazo(0)).partida.puntos).toEqual([4, 1]);
+  });
+
+  it('se puede cantar al contestar un truco de la primera mano, y después contestar el truco', () => {
+    const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
+    const r = jugar(partida, truco(0), flor(1));
+    expect(cantos(r.eventos)).toEqual(['truco', 'flor']);
+    expect(pendiente(r.partida.ronda!)).toEqual({ tipo: 'truco', equipo: 1 });
+    const r2 = jugar(r.partida, quiero(1), tira(0, '1e'), tira(1, '7b'));
+    expect(r2.partida.puntos).toEqual([0, 3]);
+  });
+
+  it('si la ronda termina antes de que tuvieras ocasión de cantarla, no hay castigo', () => {
+    const { partida } = rondaCon({ manos: ['1e 4c 6e', FLOR_42], muestra: '3o' });
+    const r = jugar(partida, mazo(0));
+    expect(r.eventos.some((e) => e.tipo === 'flor_negada')).toBe(false);
+    expect(r.partida.puntos).toEqual([0, 1]);
+  });
+
+  it('si la ronda termina antes, la flor cantada se cobra igual', () => {
+    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
+    expect(jugar(partida, flor(0), mazo(0)).partida.puntos).toEqual([3, 1]);
   });
 
   it('3 puntos por cada flor, aunque sean del mismo equipo', () => {
@@ -51,22 +126,28 @@ describe('flor obligatoria, cantada en el turno de cada uno', () => {
       manos: [FLOR_38, '1e 3c 12b', '7b 6b 5b', '3b 12c 1o'],
       muestra: '3o',
     });
-    const r = jugar(partida, tira(0, '7c'), tira(1, '1e'), tira(2, '7b'), tira(3, '3b'));
-    expect(r.eventos).toContainEqual({ tipo: 'canto', jugador: 2, canto: 'flor' });
+    const r = jugar(
+      partida,
+      flor(0),
+      tira(0, '7c'),
+      tira(1, '1e'),
+      flor(2),
+      tira(2, '7b'),
+      tira(3, '3b'),
+    );
     expect(r.partida.puntos).toEqual([6, 0]);
-  });
-
-  it('si la ronda termina antes, la flor cantada se cobra igual', () => {
-    const { partida } = rondaCon({ manos: [FLOR_38, SIN_FLOR], muestra: '3o' });
-    expect(jugar(partida, mazo(0)).partida.puntos).toEqual([3, 1]);
   });
 });
 
 describe('flor contra flor', () => {
-  // La mano canta su flor; al llegar el turno del rival, canta la suya y se abre el contrapunto.
+  // La mano canta su flor; en su turno el rival canta la suya y se abre el contrapunto.
   const contra = (manos = [FLOR_38, FLOR_42], config = {}) =>
-    jugar(rondaCon({ manos, muestra: '3o', config }).partida, tira(0, manos[0]!.split(' ')[0]!))
-      .partida;
+    jugar(
+      rondaCon({ manos, muestra: '3o', config }).partida,
+      flor(0),
+      tira(0, manos[0]!.split(' ')[0]!),
+      flor(1),
+    ).partida;
 
   it('queda pendiente la respuesta del segundo equipo; no se juega hasta resolver', () => {
     const p = contra();

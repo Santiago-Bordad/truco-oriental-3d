@@ -34,8 +34,12 @@ export interface EstadoFlor {
   estado: 'abierta' | 'contestando';
   /** Quiénes tienen flor (secreto: solo lo sabe el motor hasta que la cantan). */
   jugadores: number[];
-  /** Quiénes ya la cantaron, en orden. Se canta sola en tu turno, antes de tu primera carta. */
+  /** Quiénes ya la cantaron, en orden. La canta cada uno (botón "Flor"), antes de su primera carta. */
   cantadas: number[];
+  /** Tenían flor y cantaron o contestaron un envido: la callaron y ya no la pueden cantar. */
+  negadas: number[];
+  /** Tenían flor y ya hicieron algo en la ronda (tuvieron ocasión de cantarla). */
+  pudieron: number[];
   /** Flores cuyos puntos ya se cobraron o se definieron en el contrapunto. */
   cobradas: number[];
   ultimoCanto: CantoFlor | null;
@@ -103,7 +107,7 @@ export type Accion =
   | { tipo: 'jugar_carta'; jugador: number; carta: CartaId }
   | { tipo: 'cantar_envido'; jugador: number; canto: CantoEnvido }
   | { tipo: 'cantar_truco'; jugador: number }
-  | { tipo: 'cantar_flor'; jugador: number; canto: Exclude<CantoFlor, 'flor'> }
+  | { tipo: 'cantar_flor'; jugador: number; canto: CantoFlor }
   | { tipo: 'responder'; jugador: number; respuesta: Respuesta }
   | { tipo: 'irse_al_mazo'; jugador: number }
   | { tipo: 'echar_perros'; jugador: number }
@@ -115,6 +119,7 @@ export type MotivoPuntos =
   | 'flor'
   | 'con_flor_envido'
   | 'contra_flor_al_resto'
+  | 'flor_negada'
   | 'falta_envido_perros'
   | 'truco'
   | 'truco_no_querido'
@@ -128,6 +133,8 @@ export type Evento =
   | { tipo: 'respuesta'; jugador: number; respuesta: Respuesta | string }
   | { tipo: 'tanto'; jugador: number; tipoTanto: 'envido' | 'flor'; valor: number }
   | { tipo: 'puntos'; equipo: Equipo; puntos: number; motivo: MotivoPuntos }
+  /** Al dar vuelta las cartas se descubre una flor que no se cantó. */
+  | { tipo: 'flor_negada'; jugador: number; valor: number }
   | { tipo: 'ronda_terminada'; ganador: Equipo }
   | { tipo: 'partida_terminada'; ganador: Equipo };
 

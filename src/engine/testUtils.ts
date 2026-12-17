@@ -68,6 +68,6 @@ export const envido = (
 ): Accion => ({ tipo: 'cantar_envido', jugador, canto });
 export const flor = (
   jugador: number,
-  canto: 'la_mia_es_flor' | 'con_flor_envido' | 'contra_flor_al_resto',
+  canto: 'flor' | 'la_mia_es_flor' | 'con_flor_envido' | 'contra_flor_al_resto' = 'flor',
 ): Accion => ({ tipo: 'cantar_flor', jugador, canto });
 export const mazo = (jugador: number): Accion => ({ tipo: 'irse_al_mazo', jugador });

@@ -12,6 +12,7 @@ import {
   puntosTrucoNoQuerido,
   puntosTrucoQuerido,
   valorFalta,
+  type CantoFlor,
   type NivelTruco,
 } from './puntaje';
 import { crearRng, mezclar } from './rng';
@@ -81,6 +82,7 @@ export function aplicar(partida: Partida, accion: Accion): Resultado {
       default: {
         const r = rondaActiva(p);
         if (!participa(r, accion.jugador)) invalida('Ese jugador no juega esta ronda');
+        anotarOcasionDeFlor(r, accion);
         switch (accion.tipo) {
           case 'jugar_carta':
             jugarCarta(p, r, accion.jugador, accion.carta, eventos);
@@ -215,6 +217,8 @@ function iniciarRonda(
       estado: 'abierta',
       jugadores: florEnMano,
       cantadas: [],
+      negadas: [],
+      pudieron: [],
       cobradas: [],
       ultimoCanto: null,
       equipoUltimo: null,
@@ -232,24 +236,49 @@ function iniciarRonda(
     // Echaron los perros: primero contesta el otro equipo, con todo junto.
     r.perros = { equipoEcha: p.perros, estado: 'esperando' };
     p.perros = null;
-    return;
   }
-  alTomarTurno(r, eventos);
+}
+
+function tieneFlorSinCantar(r: Ronda, j: number): boolean {
+  return r.flor.jugadores.includes(j) && !r.flor.cantadas.includes(j);
 }
 
 /**
- * La flor es obligatoria: se canta sola en tu turno, antes de tirar tu primera carta
- * (así el rival no se entera antes de tiempo).
+ * La flor la canta cada uno (no es automática). Se puede cantar en tu turno antes de tirar
+ * tu primera carta, o al contestar un envido o un truco de la primera mano.
+ * Si tirás la primera carta, o cantás o contestás un envido sin cantarla, la callaste.
  */
-function alTomarTurno(r: Ronda, eventos: Evento[]) {
-  const j = r.turno;
-  if (r.flor.jugadores.includes(j) && !r.flor.cantadas.includes(j) && !yaJugoPrimera(r, j)) {
-    declararFlor(r, j, eventos);
-  }
+function puedeCantarFlor(r: Ronda, j: number): boolean {
+  return tieneFlorSinCantar(r, j) && !r.flor.negadas.includes(j) && !yaJugoPrimera(r, j);
 }
 
-function debeCantarFlor(r: Ronda, j: number): boolean {
-  return r.flor.jugadores.includes(j) && !r.flor.cantadas.includes(j) && !yaJugoPrimera(r, j);
+/** Antes de cada acción: quien tiene flor sin cantar ya tuvo ocasión; con envido, la calla. */
+function anotarOcasionDeFlor(r: Ronda, accion: Accion) {
+  if (!('jugador' in accion)) return;
+  const j = accion.jugador;
+  if (!tieneFlorSinCantar(r, j)) return;
+  if (!r.flor.pudieron.includes(j)) r.flor.pudieron.push(j);
+  const tocaEnvido =
+    accion.tipo === 'cantar_envido' ||
+    (accion.tipo === 'responder' && pendiente(r)?.tipo === 'envido');
+  if (tocaEnvido && !r.flor.negadas.includes(j)) r.flor.negadas.push(j);
+}
+
+/**
+ * Al terminar la ronda se dan vuelta las cartas: cada flor que se calló (teniendo ocasión
+ * de cantarla) le da 3 puntos al otro equipo. Devuelve true si con eso terminó la partida.
+ */
+function cobrarFloresNegadas(p: Partida, r: Ronda, eventos: Evento[]): boolean {
+  const calladas = r.flor.jugadores.filter(
+    (j) => !r.flor.cantadas.includes(j) && (r.flor.pudieron.includes(j) || yaJugoPrimera(r, j)),
+  );
+  for (const j of calladas) {
+    eventos.push({ tipo: 'flor_negada', jugador: j, valor: florDe(p, r, j)! });
+    if (p.config.penalizarFlorNegada) {
+      if (sumar(p, rival(equipoDe(j)), PUNTOS_FLOR, 'flor_negada', eventos)) return true;
+    }
+  }
+  return false;
 }
 
 function declararFlor(r: Ronda, j: number, eventos: Evento[]) {
@@ -289,7 +318,6 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
   const pend = pendiente(r);
   if (pend) invalida(`Hay que responder primero (${pend.tipo})`);
   if (r.turno !== j) invalida('No es tu turno');
-  if (debeCantarFlor(r, j)) invalida('Tenés que cantar la flor antes de tirar');
   const mano = r.manos[j]!;
   const idx = mano.findIndex((c) => idCarta(c) === cartaId);
   if (idx < 0) invalida('No tenés esa carta');
@@ -300,7 +328,6 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
 
   if (baza.jugadas.length < r.participantes.length) {
     r.turno = siguiente(r, j);
-    alTomarTurno(r, eventos);
     return;
   }
 
@@ -327,7 +354,6 @@ function jugarCarta(p: Partida, r: Ronda, j: number, cartaId: string, eventos: E
   const inicia = baza.ganadorJugador ?? r.participantes[0]!;
   r.bazas.push({ inicia, jugadas: [] });
   r.turno = inicia;
-  alTomarTurno(r, eventos);
 }
 
 function siguiente(r: Ronda, j: number): number {
@@ -423,10 +449,6 @@ function cantarEnvido(
   }
   r.envido.cantos.push({ canto, jugador: j });
   eventos.push({ tipo: 'canto', jugador: j, canto });
-  // Al envido se le contesta con flor: los que la tienen la cantan y el envido no se juega.
-  for (const x of r.participantes) {
-    if (debeCantarFlor(r, x)) declararFlor(r, x, eventos);
-  }
 }
 
 /** Mejor tanto de cada equipo; los empates los gana el más cercano a la mano. */
@@ -473,14 +495,22 @@ function resolverEnvido(p: Partida, r: Ronda, querido: boolean, eventos: Evento[
 
 // ───────────────────────── Flor ─────────────────────────
 
-function cantarFlor(
-  p: Partida,
-  r: Ronda,
-  j: number,
-  canto: 'la_mia_es_flor' | 'con_flor_envido' | 'contra_flor_al_resto',
-  eventos: Evento[],
-) {
+function cantarFlor(p: Partida, r: Ronda, j: number, canto: CantoFlor, eventos: Evento[]) {
   const pend = pendiente(r);
+  if (canto === 'flor') {
+    if (!r.flor.jugadores.includes(j)) invalida('No tenés flor');
+    if (r.flor.cantadas.includes(j)) invalida('Ya cantaste la flor');
+    if (!puedeCantarFlor(r, j)) invalida('Ya no podés cantar la flor: la callaste');
+    const enTurno = pend === null && r.turno === j;
+    // También se canta al contestar un envido (lo anula) o un truco de la primera mano.
+    const contestando =
+      pend !== null &&
+      pend.equipo === equipoDe(j) &&
+      (pend.tipo === 'envido' || pend.tipo === 'truco');
+    if (!enTurno && !contestando) invalida('Ahora no podés cantar la flor');
+    declararFlor(r, j, eventos);
+    return;
+  }
   if (pend?.tipo !== 'flor' || pend.equipo !== equipoDe(j))
     invalida('No te toca contestar la flor');
   const ultimo = r.flor.ultimoCanto;
@@ -752,6 +782,7 @@ function finalizarRonda(
   r.truco.propuesta = null;
   eventos.push({ tipo: 'ronda_terminada', ganador });
   if (cobrarFlores(p, r, eventos)) return;
+  if (cobrarFloresNegadas(p, r, eventos)) return;
   if (sumar(p, ganador, puntos, motivo, eventos)) return;
 
   p.fase = 'esperando_reparto';

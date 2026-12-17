@@ -23,6 +23,11 @@ export interface ReglasConfig {
   reviroNoQueridoAcumulaAnterior: boolean;
   /** Flor sin piezas (3 del mismo palo): suma las 3 cartas + 20 (por defecto). Apagada: sin el +20. */
   florSinPiezaSuma20: boolean;
+  /**
+   * true (por defecto): si alguien tenía flor y no la cantó, al terminar la ronda se descubre
+   * y el otro equipo se cobra 3 puntos. false: esa flor simplemente se pierde.
+   */
+  penalizarFlorNegada: boolean;
   /** false (por defecto): echar los perros sin restricciones. true: solo el equipo que va perdiendo. */
   limitarEcharPerros: boolean;
   /** Bonus de ELO por margen de victoria (solo ranked, calculado en el servidor). */
@@ -43,6 +48,7 @@ export const REGLAS_POR_DEFECTO: Readonly<ReglasConfig> = Object.freeze({
   faltaEnvidoPorMalasBuenas: false,
   reviroNoQueridoAcumulaAnterior: true,
   florSinPiezaSuma20: true,
+  penalizarFlorNegada: true,
   limitarEcharPerros: false,
   bonusMargenElo: false,
 });

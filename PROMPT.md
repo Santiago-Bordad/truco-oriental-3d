@@ -108,7 +108,7 @@ De mayor a menor:
 
 **El truco uruguayo se juega siempre con flor.** No existe la opción de jugar sin ella: ni al crear partida, ni en las salas, ni en la configuración.
 
-- La flor **se canta obligatoriamente** si se tiene. Hay flor con:
+- La flor **se canta**: no es automática, la canta cada jugador (botón "Flor"). Si se calla, se castiga (ver 3.12, punto 7). Hay flor con:
     - 3 cartas del mismo palo;
     - al menos 2 piezas;
     - 1 pieza y las otras dos cartas del mismo palo.
@@ -157,7 +157,7 @@ De mayor a menor:
 
 ### 3.10 Tests
 
-Escribí **tests unitarios exhaustivos** del motor que cubran TODOS los ejemplos de esta sección (34, 32, 38, 47, Envido-Envido = 4, etc.), la regla del 12, la jerarquía con cada muestra posible, todas las combinaciones de pardas, cada tabla de puntajes, el orden alternado de los gritos, la flor obligatoria que anula el envido, la contra flor al resto que define el partido y echar los perros.
+Escribí **tests unitarios exhaustivos** del motor que cubran TODOS los ejemplos de esta sección (34, 32, 38, 47, Envido-Envido = 4, etc.), la regla del 12, la jerarquía con cada muestra posible, todas las combinaciones de pardas, cada tabla de puntajes, el orden alternado de los gritos, la flor que anula el envido, la flor negada (callada) y su castigo, la contra flor al resto que define el partido y echar los perros.
 
 ### 3.11 Aclaraciones y decisiones (confirmadas)
 
@@ -185,7 +185,14 @@ Completan los huecos del reglamento. Todos tienen tests.
 4. **Falta envido querida dentro de una cadena** (ej.: Envido → Falta): vale la falta sola, no la suma.
 5. **Reviros posibles:** Envido se puede repetir una vez (Envido-Envido); Real envido una vez; Falta envido cierra.
 6. **Con el truco ya querido** no se puede cantar envido. "El envido está primero" vale solo contra el primer grito (truco).
-7. **La flor se canta en el turno de cada jugador,** antes de tirar su primera carta, como en la mesa real (así el rival no se entera antes de tiempo). Como es obligatoria, si es tu turno y tenés flor el juego la canta sola, con su verso, y no te deja tirar sin cantarla. Si a alguien con flor le cantan envido, contesta con la flor y el envido no se juega. Si el otro equipo ya había cantado flor, se abre el contrapunto: la mía es flor (3 a la flor más alta), con flor envido o contra flor al resto. Las flores sin contrapunto se cobran (3 cada una) al terminar la primera mano, o al terminar la ronda si termina antes.
+7. **La flor la canta cada jugador** (no se canta sola). Fuentes: Wikipedia ("Truco uruguayo"), Ludoteka, Conectagames y servicioti.com.uy; no hay un reglamento oficial publicado, y ninguna fuente trata la flor callada, así que los puntos c a e son criterio propio, confirmado.
+    - a. **Cuándo:** en tu turno, antes de tirar tu primera carta, o al contestar un envido o un truco de la primera mano (Ludoteka). El rival no se entera hasta que la cantás.
+    - b. **La flor anula el envido:** si alguien canta flor, el envido no se juega, aunque ya se hubiera cantado (Wikipedia, Ludoteka). Si te cantan envido y tenés flor, contestás "Flor" y el envido queda anulado.
+    - c. **Envido teniendo flor:** se puede. Si cantás o contestás (quiero, no quiero o reviro) un envido sin cantar la flor, la callaste: el envido se juega normal con tu tanto y ya no podés cantar la flor.
+    - d. **Si tirás tu primera carta sin cantarla,** la perdiste.
+    - e. **Flor negada:** al terminar la ronda se dan vuelta las cartas. Cada flor que se calló teniendo ocasión de cantarla (habiendo hecho alguna jugada en la ronda) le da **3 puntos al otro equipo**, y el resultado del envido queda como estaba. Si la ronda termina antes de que el de la flor haya jugado, no hay castigo. Opción `penalizarFlorNegada` (prendida por defecto); apagada, la flor callada solo se pierde.
+    - f. **Contrapunto:** si el otro equipo ya había cantado flor, al cantar la tuya se abre: la mía es flor (3 a la flor más alta), con flor envido o contra flor al resto. Las flores sin contrapunto se cobran (3 cada una) al terminar la primera mano, o al terminar la ronda si termina antes.
+    - g. **Bots:** Medio y Difícil cantan siempre su flor (callarla nunca conviene). El Fácil a veces se olvida (30 %) y paga el castigo.
 8. **Echar los perros:** si hay flor en un solo equipo, se cobra esa flor y se ignora la falta. La opción `limitarEcharPerros` deja echarlos solo al equipo que va perdiendo. No se echan antes de la primera ronda ni en el pico a pico.
 9. **Pico a pico:** la primera ronda es 3v3 y después se alterna. El rango por defecto es mientras el que va ganando esté en malas. En los duelos 1v1 no se rota el repartidor; se rota una vez al terminar los tres.
 10. **Me voy al mazo:** en tu turno, o cuando tu equipo tiene que contestar un truco (equivale a no quererlo). Con un envido o una flor pendientes, primero hay que contestar.
