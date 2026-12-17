@@ -5,7 +5,8 @@ import { rondaCon } from '../engine/testUtils';
 import { decidirBasico } from './basico';
 import { decidirDificil } from './dificil';
 import { decidirFacil } from './facil';
-import type { Dificultad } from './index';
+import { decidirFlor, OLVIDO_FLOR_FACIL, type Dificultad } from './index';
+import { envido } from '../engine/testUtils';
 
 const BOTS = { facil: decidirFacil, medio: decidirBasico, dificil: decidirDificil };
 
@@ -28,7 +29,10 @@ function partidaEntreBots(
       continue;
     }
     let accion: Accion | null = null;
-    for (let j = 0; j < p.jugadores && !accion; j++) accion = BOTS[dif[j % 2]!](p, j, azar);
+    for (let j = 0; j < p.jugadores && !accion; j++) {
+      const d = dif[j % 2]!;
+      accion = decidirFlor(p, j, d, azar) ?? BOTS[d](p, j, azar);
+    }
     if (!accion) throw new Error('Nadie puede jugar: partida trabada');
     p = ok(aplicar(p, accion));
   }
@@ -104,5 +108,41 @@ describe('bots', { timeout: 180_000 }, () => {
       if (a?.tipo === 'responder' && a.respuesta === 'quiero') quiere++;
     }
     expect(quiere).toBeLessThan(10);
+  });
+});
+
+describe('la flor del bot', () => {
+  const FLOR = '7c 6c 5c'; // muestra 3 de oros
+  const cantarFlor: Accion = { tipo: 'cantar_flor', jugador: 0, canto: 'flor' };
+
+  it('Medio y Difícil cantan su flor en su turno', () => {
+    for (const d of ['medio', 'dificil'] as const) {
+      const { partida } = rondaCon({ manos: [FLOR, '5b 4b 3e'], muestra: '3o' });
+      expect(decidirFlor(partida, 0, d, Math.random)).toEqual(cantarFlor);
+    }
+  });
+
+  it('al envido del rival le contestan con la flor', () => {
+    const { partida } = rondaCon({ manos: ['5b 4b 3e', FLOR], muestra: '3o' });
+    const p = ok(aplicar(partida, envido(0)));
+    expect(decidirFlor(p, 1, 'medio', Math.random)).toEqual({ ...cantarFlor, jugador: 1 });
+  });
+
+  it('sin flor no hacen nada especial', () => {
+    const { partida } = rondaCon({ manos: ['5b 4b 3e', FLOR], muestra: '3o' });
+    expect(decidirFlor(partida, 0, 'dificil', Math.random)).toBeNull();
+  });
+
+  it(`el Fácil a veces se olvida (alrededor del ${OLVIDO_FLOR_FACIL * 100} %)`, () => {
+    const azar = crearRng(11);
+    let olvidos = 0;
+    const n = 300;
+    for (let i = 0; i < n; i++) {
+      const { partida } = rondaCon({ manos: [FLOR, '5b 4b 3e'], muestra: '3o' });
+      const p = { ...partida, numeroRonda: i };
+      if (decidirFlor(p, 0, 'facil', azar) === null) olvidos++;
+    }
+    expect(olvidos / n).toBeGreaterThan(0.18);
+    expect(olvidos / n).toBeLessThan(0.42);
   });
 });
