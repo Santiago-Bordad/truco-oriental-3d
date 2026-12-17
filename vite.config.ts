@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
 // Nombre del repo en GitHub: GitHub Pages sirve el sitio en /<repo>/.
-const REPO = 'truco-oriental-3d';
+const REPO = 'truco-uy';
 
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
