@@ -1,10 +1,18 @@
-import { useRef, type ReactNode } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import Mesa from './pulperia/Mesa';
 import Fondo from './pulperia/Fondo';
 import { PRESETS, useGraficos } from '../store/useGraficos';
+import { alActualizarTexturas } from './cartas/texturasCartas';
+
+/** Cuando termina de bajar la imagen de una carta, pide un cuadro nuevo. */
+function RefrescoTexturas() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => alActualizarTexturas(() => invalidate()), [invalidate]);
+  return null;
+}
 
 /** Navegadores que dibujan sin GPU: hay que ir a calidad baja sí o sí. */
 const SOFTWARE = /swiftshader|basic render|llvmpipe|software/i;
@@ -18,11 +26,11 @@ function Lampara({ sombras, mapa }: { sombras: boolean; mapa: number }) {
   return (
     <>
       <group ref={ref} position={[0, 3.9, 0]}>
-        <mesh position={[0, -0.6, 0]}>
-          <cylinderGeometry args={[0.006, 0.006, 1.2, 4]} />
+        <mesh position={[0, -0.35, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.7, 4]} />
           <meshBasicMaterial color="#111" />
         </mesh>
-        <mesh position={[0, -1.3, 0]}>
+        <mesh position={[0, -0.8, 0]}>
           <coneGeometry args={[0.4, 0.3, 24, 1, true]} />
           <meshStandardMaterial
             color="#2f4a3a"
@@ -31,16 +39,16 @@ function Lampara({ sombras, mapa }: { sombras: boolean; mapa: number }) {
             side={THREE.DoubleSide}
           />
         </mesh>
-        <mesh position={[0, -1.38, 0]}>
+        <mesh position={[0, -0.88, 0]}>
           <sphereGeometry args={[0.08, 12, 8]} />
           <meshBasicMaterial color="#ffe3b0" toneMapped={false} />
         </mesh>
       </group>
       <spotLight
-        position={[0, 2.52, 0]}
-        angle={1.0}
+        position={[0, 3.0, 0]}
+        angle={0.95}
         penumbra={0.75}
-        intensity={30}
+        intensity={40}
         distance={9}
         decay={1.5}
         color="#ffc77d"
@@ -108,6 +116,7 @@ export default function LienzoPulperia({
       <Lampara sombras={preset.sombras} mapa={preset.mapa} />
       <Fondo />
       <Mesa decorado={decorado} />
+      <RefrescoTexturas />
       {children}
       {preset.particulas > 0 && (
         <Sparkles
